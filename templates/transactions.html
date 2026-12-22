@@ -494,10 +494,10 @@
             tableBody.innerHTML = items.map(function (item) {
                 return `
                     <tr>
-                        <td>${item.date}</td>
-                        <td>${item.description}</td>
+                        <td>${escapeHtml(item.date)}</td>
+                        <td>${escapeHtml(item.description)}</td>
                         <td class="${item.type === 'income' ? 'income' : 'expense'}">${formatCurrency(item.amount, item.type)}</td>
-                        <td>${item.category}</td>
+                        <td>${escapeHtml(item.category)}</td>
                     </tr>
                 `;
             }).join('');

@@ -236,7 +236,7 @@ function showBudgetDetails(budgetId) {
       let html = '';
       html += '<div class="mb-3">';
       html += '<h6 class="text-muted">Kategori</h6>';
-      html += '<p class="fs-5 fw-bold">' + data.budget_category + '</p>';
+      html += '<p class="fs-5 fw-bold">' + escapeHtml(data.budget_category) + '</p>';
       html += '</div>';
       html += '<div class="row mb-3">';
       html += '<div class="col-md-6">';
@@ -245,7 +245,7 @@ function showBudgetDetails(budgetId) {
       html += '</div>';
       html += '<div class="col-md-6">';
       html += '<h6 class="text-muted">Periode</h6>';
-      html += '<p class="fs-6">' + data.start_date + ' - ' + data.end_date + '</p>';
+      html += '<p class="fs-6">' + escapeHtml(data.start_date) + ' - ' + escapeHtml(data.end_date) + '</p>';
       html += '</div>';
       html += '</div>';
       html += '<h6 class="mt-4 mb-3">Rincian Transaksi Pengeluaran</h6>';
@@ -265,10 +265,10 @@ function showBudgetDetails(budgetId) {
         data.transactions.forEach(t => {
           const amount = parseFloat(t.amount);
           html += '<tr>';
-          html += '<td>' + t.date + '</td>';
-          html += '<td>' + t.description + '</td>';
+          html += '<td>' + escapeHtml(t.date) + '</td>';
+          html += '<td>' + escapeHtml(t.description) + '</td>';
           html += '<td class="text-end">Rp ' + amount.toLocaleString('id-ID', {maximumFractionDigits: 0}) + '</td>';
-          html += '<td><small class="text-muted">' + t.wallet + '</small></td>';
+          html += '<td><small class="text-muted">' + escapeHtml(t.wallet) + '</small></td>';
           html += '</tr>';
         });
       } else {

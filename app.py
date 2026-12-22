@@ -42,6 +42,7 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from werkzeug.utils import secure_filename
+from xml.sax.saxutils import escape as xml_escape
 from werkzeug.security import generate_password_hash, check_password_hash
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -77,6 +78,13 @@ app.config['CACHE_TYPE'] = 'simple'
 app.config['CACHE_DEFAULT_TIMEOUT'] = 60
 
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+
+def safe_spreadsheet_cell(value):
+    """Cegah formula injection saat export Excel/CSV dibuka di spreadsheet."""
+    if isinstance(value, str) and value.lstrip()[:1] in ('=', '+', '-', '@', '\t', '\r'):
+        return "'" + value
+    return value
+
 MAX_PROFILE_IMAGE_DIMENSION = 720
 MAX_PROFILE_IMAGE_PIXELS = 20_000_000
 PROFILE_JPEG_QUALITY = 78
@@ -861,7 +869,7 @@ def export_budget_pdf(budget_id):
     for t in transactions:
         table_data.append([
             to_wib(t.date).strftime('%d/%m/%Y'),
-            Paragraph(t.description, normal_style),
+            Paragraph(xml_escape(t.description or ''), normal_style),
             t.wallet.name,
             f"Rp {t.amount:,.0f}"
         ])
@@ -1065,11 +1073,11 @@ def export_excel():
     # Add data rows
     for row_num, transaction in enumerate(transactions, 2):
         ws.cell(row=row_num, column=1).value = to_wib(transaction.date).strftime('%Y-%m-%d %H:%M')
-        ws.cell(row=row_num, column=2).value = transaction.description
+        ws.cell(row=row_num, column=2).value = safe_spreadsheet_cell(transaction.description)
         ws.cell(row=row_num, column=3).value = transaction.amount
         ws.cell(row=row_num, column=4).value = 'Pemasukan' if transaction.type == 'income' else 'Pengeluaran'
-        ws.cell(row=row_num, column=5).value = transaction.category.name
-        ws.cell(row=row_num, column=6).value = transaction.wallet.name
+        ws.cell(row=row_num, column=5).value = safe_spreadsheet_cell(transaction.category.name)
+        ws.cell(row=row_num, column=6).value = safe_spreadsheet_cell(transaction.wallet.name)
     
     # Adjust column widths
     ws.column_dimensions['A'].width = 18
@@ -1155,8 +1163,8 @@ def export_pdf():
     elif end_date:
         date_range = f"Hingga {end_date}"
         
-    elements.append(Paragraph(f"Periode: {date_range}", subtitle_style))
-    elements.append(Paragraph(f"User: {current_user.username}", subtitle_style))
+    elements.append(Paragraph(f"Periode: {xml_escape(date_range)}", subtitle_style))
+    elements.append(Paragraph(f"User: {xml_escape(current_user.username)}", subtitle_style))
     elements.append(Spacer(1, 0.2 * inch))
 
     # 2. Summary Card
@@ -1187,7 +1195,7 @@ def export_pdf():
     for t in transactions:
         table_data.append([
             to_wib(t.date).strftime('%d/%m/%Y'),
-            Paragraph(t.description, normal_style),
+            Paragraph(xml_escape(t.description or ''), normal_style),
             t.category.name,
             'Masuk' if t.type == 'income' else 'Keluar',
             f"Rp {t.amount:,.0f}"
@@ -1502,10 +1510,10 @@ def backup():
         writer.writerow([
             to_wib(t.date).strftime('%Y-%m-%d %H:%M:%S'),
             t.amount,
-            t.description,
+            safe_spreadsheet_cell(t.description),
             t.type,
-            category.name if category else '',
-            wallet.name if wallet else ''
+            safe_spreadsheet_cell(category.name if category else ''),
+            safe_spreadsheet_cell(wallet.name if wallet else '')
         ])
     
     output.seek(0)

@@ -1,3 +1,10 @@
+// Escape teks dari user sebelum masuk innerHTML (cegah stored XSS)
+window.escapeHtml = function (value) {
+    return String(value ?? '').replace(/[&<>"']/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+};
+
 // script.js
 document.addEventListener('DOMContentLoaded', function() {
     initializeTheme();
