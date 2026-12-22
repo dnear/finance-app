@@ -7,22 +7,23 @@
         <div class="col-md-8">
             <div class="card shadow-sm">
                 <div class="card-header bg-success text-white">
-                    <h5 class="card-title mb-0"><i class="bi bi-upload"></i> Import Data</h5>
+                    <h5 class="card-title mb-0"><i class="bi bi-upload"></i> {{ tr('Import Data') }}</h5>
                 </div>
                 <div class="card-body">
-                    <p>Upload file CSV yang berisi data transaksi. Format file harus sama dengan file backup:</p>
+                    <p>{{ tr('Upload file CSV yang berisi data transaksi. Format file harus sama dengan file backup:') }}</p>
                     <ul>
                         <li><strong>Header:</strong> Date, Amount, Description, Type, Category, Wallet</li>
-                        <li><strong>Format Tanggal:</strong> YYYY-MM-DD HH:MM:SS</li>
-                        <li><strong>Type:</strong> income atau expense</li>
+                        <li><strong>{{ tr('Format Tanggal:') }}</strong> YYYY-MM-DD HH:MM:SS</li>
+                        <li><strong>Type:</strong> {{ tr('income atau expense') }}</li>
                     </ul>
                     <form method="post" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
-                            <label for="file" class="form-label">Pilih File CSV</label>
+                            <label for="file" class="form-label">{{ tr('Pilih File CSV') }}</label>
                             <input type="file" class="form-control" id="file" name="file" accept=".csv" required>
                         </div>
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Import Data</button>
-                        <a href="{{ url_for('profile') }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Kembali</a>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> {{ tr('Import Data') }}</button>
+                        <a href="{{ url_for('profile') }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> {{ tr('Kembali') }}</a>
                     </form>
                 </div>
             </div>

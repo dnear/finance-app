@@ -69,17 +69,17 @@
                 <div class="d-flex align-items-center mb-2">
                     <i class="bi bi-wallet2 fs-1 me-3"></i>
                     <div>
-                        <h6 class="text-white-50 mb-0">Total Saldo</h6>
-                        <h2 class="card-title mb-0">Rp {{ "{:,.0f}".format(total_balance) }}</h2>
+                        <h6 class="text-white-50 mb-0">{{ tr('Total Saldo') }}</h6>
+                        <h2 class="card-title mb-0">Rp {{ (total_balance)|rupiah }}</h2>
                     </div>
                 </div>
                 <div class="mt-auto">
-                    <small class="text-white-50"><i class="bi bi-arrow-up-short"></i> Update terakhir hari ini</small>
+                    <small class="text-white-50"><i class="bi bi-arrow-up-short"></i> {{ tr('Update terakhir hari ini') }}</small>
                 </div>
             </div>
         </div>
         <div class="smart-insight-card" role="status" aria-live="polite">
-            💡 {{ smart_insight|default('Catat transaksi untuk insight') }}
+            💡 {{ tr(smart_insight|default('Catat transaksi untuk insight')) }}
         </div>
     </div>
     <div class="col-12 col-md-8">
@@ -87,11 +87,11 @@
             <div class="card-header bg-transparent">
                 <div class="header-row">
                     <div>
-                        <i class="bi bi-pie-chart me-2"></i> Pengeluaran per Kategori
+                        <i class="bi bi-pie-chart me-2"></i> {{ tr('Pengeluaran per Kategori') }}
                     </div>
                     <form method="GET" class="filter-form">
                         <input type="hidden" name="trend_year" value="{{ trend_year }}">
-                        <label for="category-month-filter" class="filter-label">Bulan</label>
+                        <label for="category-month-filter" class="filter-label">{{ tr('Bulan') }}</label>
                         <input id="category-month-filter" type="month" name="month" value="{{ selected_month }}" class="chart-filter month-input">
                     </form>
                 </div>
@@ -111,11 +111,11 @@
             <div class="card-header bg-transparent">
                 <div class="header-row">
                     <div>
-                        <i class="bi bi-bar-chart me-2"></i> Perbandingan Pemasukan & Pengeluaran
+                        <i class="bi bi-bar-chart me-2"></i> {{ tr('Perbandingan Pemasukan & Pengeluaran') }}
                     </div>
                     <form method="GET" class="filter-form">
                         <input type="hidden" name="trend_year" value="{{ trend_year }}">
-                        <label for="income-expense-month-filter" class="filter-label">Bulan</label>
+                        <label for="income-expense-month-filter" class="filter-label">{{ tr('Bulan') }}</label>
                         <input id="income-expense-month-filter" type="month" name="month" value="{{ selected_month }}" class="chart-filter month-input">
                     </form>
                 </div>
@@ -132,11 +132,11 @@
             <div class="card-header bg-transparent">
                 <div class="header-row">
                     <div>
-                        <i class="bi bi-graph-up-arrow me-2"></i> Tren Keuangan Tahunan
+                        <i class="bi bi-graph-up-arrow me-2"></i> {{ tr('Tren Keuangan Tahunan') }}
                     </div>
                     <form method="GET" class="filter-form">
                         <input type="hidden" name="month" value="{{ selected_month }}">
-                        <label for="trend-year-filter" class="filter-label">Tahun</label>
+                        <label for="trend-year-filter" class="filter-label">{{ tr('Tahun') }}</label>
                         <select id="trend-year-filter" name="trend_year" class="chart-filter trend-select">
                             {% for y in range(2023, 2031) %}
                                 <option value="{{ y }}" {% if y == trend_year %}selected{% endif %}>{{ y }}{% if y == now_wib().year %} • Sekarang{% endif %}</option>
@@ -155,20 +155,20 @@
     <div class="col-12 col-lg-6">
         <div class="card">
             <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-clock-history me-2"></i> Transaksi Terbaru</span>
-                <a href="{{ url_for('transactions') }}" class="btn btn-sm btn-primary">Lihat Semua <i class="bi bi-arrow-right"></i></a>
+                <span><i class="bi bi-clock-history me-2"></i> {{ tr('Transaksi Terbaru') }}</span>
+                <a href="{{ url_for('transactions') }}" class="btn btn-sm btn-primary">{{ tr('Lihat Semua') }} <i class="bi bi-arrow-right"></i></a>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
-                                <th>Tanggal</th>
-                                <th>Deskripsi</th>
-                                <th>Jumlah</th>
-                                <th>Tipe</th>
-                                <th>Kategori</th>
-                                <th>Dompet</th>
+                                <th>{{ tr('Tanggal') }}</th>
+                                <th>{{ tr('Deskripsi') }}</th>
+                                <th>{{ tr('Jumlah') }}</th>
+                                <th>{{ tr('Tipe') }}</th>
+                                <th>{{ tr('Kategori') }}</th>
+                                <th>{{ tr('Dompet') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -176,7 +176,7 @@
                             <tr>
                                 <td>{{ to_wib(t.date).strftime('%d/%m %H:%M') }}</td>
                                 <td>{{ t.description|truncate(20) }}</td>
-                                <td class="{{ 'income' if t.type=='income' else 'expense' }}">Rp {{ "{:,.0f}".format(t.amount) }}</td>
+                                <td class="{{ 'income' if t.type=='income' else 'expense' }}">Rp {{ (t.amount)|rupiah }}</td>
                                 <td><span class="badge {{ 'bg-success' if t.type=='income' else 'bg-danger' }}">{{ 'Pemasukan' if t.type=='income' else 'Pengeluaran' }}</span></td>
                                 <td>{{ t.category.name }}</td>
                                 <td>{{ t.wallet.name }}</td>

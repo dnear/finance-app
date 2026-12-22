@@ -1,5 +1,5 @@
 from flask import Flask, render_template, redirect, url_for, request, flash, jsonify, send_file, send_from_directory
-from flask_caching import Cache
+from flask_wtf.csrf import CSRFProtect
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from models import db, User, Category, Wallet, Transaction, Budget, SharedWallet
 from collections import defaultdict
@@ -12,6 +12,7 @@ from dateutil.relativedelta import relativedelta
 from utils.datetime_utils import WIB, now_wib, to_wib
 from utils.logger import setup_logger
 from api import api_bp
+from i18n import SUPPORTED_LANGS, get_lang, translate
 from services.transaction_service import (
     calculate_transaction_totals,
     create_transaction,
@@ -41,13 +42,28 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from werkzeug.utils import secure_filename
+from xml.sax.saxutils import escape as xml_escape
 from werkzeug.security import generate_password_hash, check_password_hash
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 app = Flask(__name__)
 logger = setup_logger()
 # gunakan environment variable untuk secret key agar tidak tersimpan di kode
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'kunci-rahasia-ubah-sekarang')
+secret_key = os.environ.get('SECRET_KEY', '').strip()
+if not secret_key or secret_key == 'kunci-rahasia-ubah-sekarang':
+    raise RuntimeError(
+        'SECRET_KEY belum diatur. Isi .env dengan string acak panjang '
+        '(mis. hasil secrets.token_hex(32)) sebelum menjalankan aplikasi.'
+    )
+app.config['SECRET_KEY'] = secret_key
+# Cookie sesi: HttpOnly + SameSite; Secure diaktifkan lewat env saat di belakang HTTPS
+_cookie_secure = os.environ.get('COOKIE_SECURE', '').strip().lower() in ('1', 'true', 'yes')
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = _cookie_secure
+app.config['REMEMBER_COOKIE_HTTPONLY'] = True
+app.config['REMEMBER_COOKIE_SAMESITE'] = 'Lax'
+app.config['REMEMBER_COOKIE_SECURE'] = _cookie_secure
 # durasi cookie untuk fitur "ingat saya" (opsional, default 365 hari)
 from datetime import timedelta
 app.config['REMEMBER_COOKIE_DURATION'] = timedelta(days=30)
@@ -72,18 +88,58 @@ app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{db_path.replace(os.sep, '/'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
-app.config['CACHE_TYPE'] = 'simple'
-app.config['CACHE_DEFAULT_TIMEOUT'] = 60
 
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+
+def format_rupiah(value):
+    """Format angka gaya Indonesia: pemisah ribuan titik, tanpa desimal."""
+    try:
+        formatted = f"{float(value):,.0f}"
+        return formatted.replace(',', '.') if get_lang() == 'id' else formatted
+    except (TypeError, ValueError):
+        return '0'
+
+
+@app.template_filter('rupiah')
+def rupiah_filter(value):
+    return format_rupiah(value)
+
+
+def safe_spreadsheet_cell(value):
+    """Cegah formula injection saat export Excel/CSV dibuka di spreadsheet."""
+    if isinstance(value, str) and value.lstrip()[:1] in ('=', '+', '-', '@', '\t', '\r'):
+        return "'" + value
+    return value
+
 MAX_PROFILE_IMAGE_DIMENSION = 720
 MAX_PROFILE_IMAGE_PIXELS = 20_000_000
 PROFILE_JPEG_QUALITY = 78
 
 db.init_app(app)
-cache = Cache(config={"CACHE_TYPE": "simple"})
-cache.init_app(app)
 app.register_blueprint(api_bp)
+csrf = CSRFProtect(app)
+# API JSON dikecualikan dari token CSRF: request JSON lintas-origin memicu
+# preflight CORS, dan klien API (mis. aplikasi Android) tidak punya token form.
+csrf.exempt(api_bp)
+
+
+@app.context_processor
+def inject_i18n():
+    return {'tr': translate, 'lang': get_lang()}
+
+
+@app.route('/language/<lang>')
+def set_language(lang):
+    if lang not in SUPPORTED_LANGS:
+        lang = 'id'
+    target = request.referrer or url_for('dashboard')
+    from urllib.parse import urlparse
+    parsed = urlparse(target)
+    if parsed.netloc and parsed.netloc != request.host:
+        target = url_for('dashboard')
+    response = redirect(target)
+    response.set_cookie('lang', lang, max_age=60 * 60 * 24 * 365, samesite='Lax')
+    return response
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
@@ -95,11 +151,45 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
         return
 
     cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON;")
     cursor.execute("PRAGMA journal_mode=DELETE;")
     cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.execute("PRAGMA cache_size=10000")
     cursor.execute("PRAGMA temp_store=MEMORY")
     cursor.close()
+
+# Rate limit login/register: maks 5 kegagalan per IP+username dalam 5 menit.
+# In-memory per proses; dengan 2 worker Gunicorn batas efektifnya dua kali lipat.
+import threading
+import time as _time
+
+_auth_failures = {}
+_auth_lock = threading.Lock()
+AUTH_MAX_FAILURES = 5
+AUTH_WINDOW_SECONDS = 300
+
+
+def _auth_key(username):
+    return (request.remote_addr or '-', (username or '').strip().lower())
+
+
+def auth_rate_limited(username):
+    now = _time.time()
+    with _auth_lock:
+        fails = [t for t in _auth_failures.get(_auth_key(username), []) if now - t < AUTH_WINDOW_SECONDS]
+        _auth_failures[_auth_key(username)] = fails
+        return len(fails) >= AUTH_MAX_FAILURES
+
+
+def record_auth_failure(username):
+    with _auth_lock:
+        _auth_failures.setdefault(_auth_key(username), []).append(_time.time())
+
+
+def clear_auth_failures(username):
+    with _auth_lock:
+        _auth_failures.pop(_auth_key(username), None)
+
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -110,7 +200,6 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 
-@cache.memoize(timeout=60)
 def get_dashboard_data(user_id, selected_month=None, trend_year=None):
     now = normalize_wib_storage(now_wib())
 
@@ -240,12 +329,25 @@ def _get_budget_period(budget):
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
-        username = request.form['username']
-        password = request.form['password']
+        username = (request.form.get('username') or '').strip()
+        password = request.form.get('password') or ''
+        confirm = request.form.get('confirm') or ''
+        if auth_rate_limited(username):
+            flash('Terlalu banyak percobaan, coba lagi beberapa menit lagi')
+            return redirect(url_for('register'))
+        if len(username) < 3 or len(username) > 50:
+            flash('Username harus 3-50 karakter')
+            return redirect(url_for('register'))
+        if len(password) < 8:
+            flash('Password minimal 8 karakter')
+            return redirect(url_for('register'))
+        if password != confirm:
+            flash('Konfirmasi password tidak cocok')
+            return redirect(url_for('register'))
         # Cek apakah username sudah ada
         existing_user = User.query.filter_by(username=username).first()
         if existing_user:
-            flash('Username sudah digunakan')
+            flash(translate('Username sudah digunakan'))
             return redirect(url_for('register'))
         user = User(username=username)
         user.set_password(password)  # Hash password sebelum menyimpan
@@ -266,23 +368,29 @@ def register():
         ]
         db.session.add_all(default_categories)
         db.session.commit()
-        flash('Registrasi berhasil, silakan login')
+        flash(translate('Registrasi berhasil, silakan login'))
         return redirect(url_for('login'))
     return render_template('register.html')
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        user = User.query.filter_by(username=request.form['username']).first()
-        if user and user.check_password(request.form['password']):
+        username = (request.form.get('username') or '').strip()
+        if auth_rate_limited(username):
+            flash('Terlalu banyak percobaan login, coba lagi beberapa menit lagi')
+            return render_template('login.html')
+        user = User.query.filter_by(username=username).first()
+        if user and user.check_password(request.form.get('password') or ''):
+            clear_auth_failures(username)
             # cek apakah user memilih "ingat saya"
             remember = True if request.form.get('remember') else False
             login_user(user, remember=remember)
             return redirect(url_for('dashboard'))
-        flash('Username atau password salah')
+        record_auth_failure(username)
+        flash(translate('Username atau password salah'))
     return render_template('login.html')
 
-@app.route('/logout')
+@app.route('/logout', methods=['POST'])
 @login_required
 def logout():
     logout_user()
@@ -389,24 +497,29 @@ def add_category():
 def edit_category(id):
     cat = Category.query.get_or_404(id)
     if cat.user_id != current_user.id:
-        flash('Anda tidak memiliki akses')
+        flash(translate('Anda tidak memiliki akses'))
         return redirect(url_for('categories'))
     cat.name = request.form['name']
     cat.type = request.form['type']
     db.session.commit()
-    flash('Kategori diperbarui')
+    flash(translate('Kategori diperbarui'))
     return redirect(url_for('categories'))
 
-@app.route('/category/delete/<int:id>')
+@app.route('/category/delete/<int:id>', methods=['POST'])
 @login_required
 def delete_category(id):
     cat = Category.query.get_or_404(id)
     if cat.user_id != current_user.id:
-        flash('Anda tidak memiliki akses')
+        flash(translate('Anda tidak memiliki akses'))
+        return redirect(url_for('categories'))
+    tx_count = Transaction.query.filter_by(category_id=cat.id).count()
+    budget_count = Budget.query.filter_by(category_id=cat.id).count()
+    if tx_count or budget_count:
+        flash(f'Kategori masih dipakai {tx_count} transaksi dan {budget_count} anggaran, tidak dapat dihapus', 'danger')
         return redirect(url_for('categories'))
     db.session.delete(cat)
     db.session.commit()
-    flash('Kategori dihapus')
+    flash(translate('Kategori dihapus'))
     return redirect(url_for('categories'))
 
 @app.route('/wallets')
@@ -457,7 +570,7 @@ def edit_wallet(id):
         flash('Gagal memperbarui dompet', 'danger')
     return redirect(url_for('wallets'))
 
-@app.route('/wallet/delete/<int:id>')
+@app.route('/wallet/delete/<int:id>', methods=['POST'])
 @login_required
 def delete_wallet(id):
     wallet = Wallet.query.get_or_404(id)
@@ -580,9 +693,8 @@ def add_transaction():
             transaction_type=ttype,
             date=trans_date,
         )
-        cache.delete_memoized(get_dashboard_data)
         logger.info(f"Transaction created: user={current_user.id}, amount={amount}")
-        flash('Transaksi disimpan')
+        flash(translate('Transaksi disimpan'))
     except Exception as exc:
         logger.error('Transaction create error', exc_info=True)
         flash(str(exc), 'danger')
@@ -613,23 +725,21 @@ def edit_transaction(id):
             transaction_type=new_type,
             date=trans_date,
         )
-        cache.delete_memoized(get_dashboard_data)
         logger.info(f"Transaction updated: user={current_user.id}, transaction_id={id}, amount={new_amount}")
-        flash('Transaksi diperbarui')
+        flash(translate('Transaksi diperbarui'))
     except Exception as exc:
         logger.error('Transaction update error', exc_info=True)
         flash(str(exc), 'danger')
     return redirect(url_for('transactions'))
 
-@app.route('/transaction/delete/<int:id>')
+@app.route('/transaction/delete/<int:id>', methods=['POST'])
 @login_required
 def delete_transaction(id):
     trans = Transaction.query.get_or_404(id)
     try:
         delete_transaction_service(trans, current_user.id)
-        cache.delete_memoized(get_dashboard_data)
         logger.info(f"Transaction deleted: user={current_user.id}, transaction_id={id}")
-        flash('Transaksi dihapus')
+        flash(translate('Transaksi dihapus'))
     except Exception as exc:
         logger.error('Transaction delete error', exc_info=True)
         flash(str(exc), 'danger')
@@ -677,7 +787,15 @@ def budgets():
 @app.route('/budget/add', methods=['POST'])
 @login_required
 def add_budget():
-    cat_id = int(request.form['category_id'])
+    try:
+        cat_id = int(request.form['category_id'])
+    except (TypeError, ValueError):
+        flash(translate('Kategori tidak valid'), 'danger')
+        return redirect(url_for('budgets'))
+    category = Category.query.get(cat_id)
+    if not category or category.user_id != current_user.id:
+        flash(translate('Kategori tidak valid'), 'danger')
+        return redirect(url_for('budgets'))
     start_date_raw = request.form.get('start_date')
     if not start_date_raw:
         return "Tanggal wajib diisi"
@@ -704,7 +822,7 @@ def add_budget():
     )
     db.session.add(new_budget)
     db.session.commit()
-    flash('Anggaran disimpan')
+    flash(translate('Anggaran disimpan'))
     return redirect(url_for('budgets'))
 
 @app.route('/budget/delete/<int:id>', methods=['POST'])
@@ -713,7 +831,7 @@ def delete_budget(id):
     budget = Budget.query.filter_by(id=id, user_id=current_user.id).first_or_404()
     db.session.delete(budget)
     db.session.commit()
-    flash('Anggaran dihapus')
+    flash(translate('Anggaran dihapus'))
     return redirect(url_for('budgets'))
 
 @app.route('/api/budget-details/<int:budget_id>')
@@ -827,11 +945,11 @@ def export_budget_pdf(budget_id):
     # Summary Info
     summary_data = [
         [Paragraph("<b>Kategori</b>", normal_style), f": {budget.category.name}"],
-        [Paragraph("<b>Target Anggaran</b>", normal_style), f": Rp {budget.amount:,.0f}"],
-        [Paragraph("<b>Total Pengeluaran</b>", normal_style), f": Rp {total_expense:,.0f}"],
-        [Paragraph("<b>Total Pemasukan</b>", normal_style), f": Rp {total_income:,.0f}"],
-        [Paragraph("<b>Sisa Anggaran</b>", normal_style), f": Rp {remaining:,.0f}"],
-        [Paragraph("<b>Selisih (Informasi)</b>", normal_style), f": Rp {net:,.0f}"],
+        [Paragraph("<b>Target Anggaran</b>", normal_style), f": Rp {format_rupiah(budget.amount)}"],
+        [Paragraph("<b>Total Pengeluaran</b>", normal_style), f": Rp {format_rupiah(total_expense)}"],
+        [Paragraph("<b>Total Pemasukan</b>", normal_style), f": Rp {format_rupiah(total_income)}"],
+        [Paragraph("<b>Sisa Anggaran</b>", normal_style), f": Rp {format_rupiah(remaining)}"],
+        [Paragraph("<b>Selisih (Informasi)</b>", normal_style), f": Rp {format_rupiah(net)}"],
         [Paragraph("<b>Status</b>", normal_style), f": {'Melebihi' if total_expense > budget.amount else 'Aman'}"]
     ]
     
@@ -856,9 +974,9 @@ def export_budget_pdf(budget_id):
     for t in transactions:
         table_data.append([
             to_wib(t.date).strftime('%d/%m/%Y'),
-            Paragraph(t.description, normal_style),
+            Paragraph(xml_escape(t.description or ''), normal_style),
             t.wallet.name,
-            f"Rp {t.amount:,.0f}"
+            f"Rp {format_rupiah(t.amount)}"
         ])
     
     if len(transactions) == 0:
@@ -1060,11 +1178,11 @@ def export_excel():
     # Add data rows
     for row_num, transaction in enumerate(transactions, 2):
         ws.cell(row=row_num, column=1).value = to_wib(transaction.date).strftime('%Y-%m-%d %H:%M')
-        ws.cell(row=row_num, column=2).value = transaction.description
+        ws.cell(row=row_num, column=2).value = safe_spreadsheet_cell(transaction.description)
         ws.cell(row=row_num, column=3).value = transaction.amount
         ws.cell(row=row_num, column=4).value = 'Pemasukan' if transaction.type == 'income' else 'Pengeluaran'
-        ws.cell(row=row_num, column=5).value = transaction.category.name
-        ws.cell(row=row_num, column=6).value = transaction.wallet.name
+        ws.cell(row=row_num, column=5).value = safe_spreadsheet_cell(transaction.category.name)
+        ws.cell(row=row_num, column=6).value = safe_spreadsheet_cell(transaction.wallet.name)
     
     # Adjust column widths
     ws.column_dimensions['A'].width = 18
@@ -1150,16 +1268,16 @@ def export_pdf():
     elif end_date:
         date_range = f"Hingga {end_date}"
         
-    elements.append(Paragraph(f"Periode: {date_range}", subtitle_style))
-    elements.append(Paragraph(f"User: {current_user.username}", subtitle_style))
+    elements.append(Paragraph(f"Periode: {xml_escape(date_range)}", subtitle_style))
+    elements.append(Paragraph(f"User: {xml_escape(current_user.username)}", subtitle_style))
     elements.append(Spacer(1, 0.2 * inch))
 
     # 2. Summary Card
     elements.append(Paragraph("Ringkasan", header_style))
     summary_data = [
-        ["Total Pemasukan", f"Rp {total_income:,.0f}"],
-        ["Total Pengeluaran", f"Rp {total_expense:,.0f}"],
-        ["Arus Kas Bersih", f"Rp {net_flow:,.0f}"]
+        ["Total Pemasukan", f"Rp {format_rupiah(total_income)}"],
+        ["Total Pengeluaran", f"Rp {format_rupiah(total_expense)}"],
+        ["Arus Kas Bersih", f"Rp {format_rupiah(net_flow)}"]
     ]
     
     summary_table = Table(summary_data, colWidths=[2.5*inch, 2.5*inch])
@@ -1182,10 +1300,10 @@ def export_pdf():
     for t in transactions:
         table_data.append([
             to_wib(t.date).strftime('%d/%m/%Y'),
-            Paragraph(t.description, normal_style),
+            Paragraph(xml_escape(t.description or ''), normal_style),
             t.category.name,
             'Masuk' if t.type == 'income' else 'Keluar',
-            f"Rp {t.amount:,.0f}"
+            f"Rp {format_rupiah(t.amount)}"
         ])
     
     if not transactions:
@@ -1237,16 +1355,26 @@ def export_pdf():
 @app.route('/share/wallet', methods=['POST'])
 @login_required
 def share_wallet():
-    wallet_id = request.form['wallet_id']
-    username = request.form['username']
-    permission = request.form['permission']
+    try:
+        wallet_id = int(request.form.get('wallet_id'))
+    except (TypeError, ValueError):
+        flash(translate('Dompet tidak valid'), 'danger')
+        return redirect(url_for('wallets'))
+    username = (request.form.get('username') or '').strip()
+    permission = request.form.get('permission')
+    if permission not in ('view', 'add'):
+        flash(translate('Izin tidak valid'), 'danger')
+        return redirect(url_for('wallets'))
     user_to_share = User.query.filter_by(username=username).first()
     if not user_to_share:
-        flash('User tidak ditemukan')
+        flash(translate('User tidak ditemukan'))
+        return redirect(url_for('wallets'))
+    if user_to_share.id == current_user.id:
+        flash('Tidak dapat membagikan dompet ke diri sendiri', 'danger')
         return redirect(url_for('wallets'))
     # Cek apakah wallet milik current_user
     wallet = Wallet.query.get(wallet_id)
-    if wallet.user_id != current_user.id:
+    if not wallet or wallet.user_id != current_user.id:
         flash('Anda hanya dapat membagikan dompet milik sendiri')
         return redirect(url_for('wallets'))
     # Cek apakah sudah ada
@@ -1257,10 +1385,10 @@ def share_wallet():
         share = SharedWallet(wallet_id=wallet_id, shared_with_id=user_to_share.id, permission=permission)
         db.session.add(share)
     db.session.commit()
-    flash('Dompet dibagikan')
+    flash(translate('Dompet dibagikan'))
     return redirect(url_for('wallets'))
 
-@app.route('/unshare/wallet/<int:id>')
+@app.route('/unshare/wallet/<int:id>', methods=['POST'])
 @login_required
 def unshare_wallet(id):
     share = SharedWallet.query.get_or_404(id)
@@ -1270,7 +1398,7 @@ def unshare_wallet(id):
         return redirect(url_for('wallets'))
     db.session.delete(share)
     db.session.commit()
-    flash('Berbagi dompet dihentikan')
+    flash(translate('Berbagi dompet dihentikan'))
     return redirect(url_for('wallets'))
 
 # ================== FITUR TRANSFER ==================
@@ -1299,7 +1427,6 @@ def transfer():
                 fee=fee,
                 description=description,
             )
-            cache.delete_memoized(get_dashboard_data)
             logger.info(
                 f"Transfer completed: user={current_user.id}, from_wallet={from_wallet_id}, to_wallet={to_wallet_id}, amount={amount}, fee={fee}"
             )
@@ -1466,13 +1593,16 @@ def change_password():
             flash('Password saat ini salah')
             return redirect(url_for('change_password'))
         
+        if len(new_password or '') < 8:
+            flash('Password baru minimal 8 karakter')
+            return redirect(url_for('change_password'))
         if new_password != confirm_password:
             flash('Password baru tidak cocok')
             return redirect(url_for('change_password'))
         
         current_user.set_password(new_password)  # Hash password baru sebelum menyimpan
         db.session.commit()
-        flash('Password berhasil diubah')
+        flash(translate('Password berhasil diubah'))
         return redirect(url_for('profile'))
     
     return render_template('change_password.html')
@@ -1497,10 +1627,10 @@ def backup():
         writer.writerow([
             to_wib(t.date).strftime('%Y-%m-%d %H:%M:%S'),
             t.amount,
-            t.description,
+            safe_spreadsheet_cell(t.description),
             t.type,
-            category.name if category else '',
-            wallet.name if wallet else ''
+            safe_spreadsheet_cell(category.name if category else ''),
+            safe_spreadsheet_cell(wallet.name if wallet else '')
         ])
     
     output.seek(0)

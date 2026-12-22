@@ -9,32 +9,33 @@
 
 <div id="wallets-content" style="display:none;">
 <div class="row g-3">
-    <div class="col-md-4">
+    <div class="col-md-4 order-2 order-md-1">
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <i class="bi bi-plus-circle me-2"></i>Tambah Dompet
+                <i class="bi bi-plus-circle me-2"></i>{{ tr('Tambah Dompet') }}
             </div>
             <div class="card-body">
                 <form action="{{ url_for('add_wallet') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
-                        <label for="name" class="form-label fw-semibold">Nama Dompet</label>
-                        <input type="text" class="form-control" id="name" name="name" placeholder="Contoh: Dompet Utama" required>
+                        <label for="name" class="form-label fw-semibold">{{ tr('Nama Dompet') }}</label>
+                        <input type="text" class="form-control" id="name" name="name" placeholder="{{ tr('Contoh: Dompet Utama') }}" required>
                     </div>
                     <div class="mb-3">
-                        <label for="type" class="form-label fw-semibold">Tipe</label>
+                        <label for="type" class="form-label fw-semibold">{{ tr('Tipe') }}</label>
                         <select class="form-select" id="type" name="type" required>
-                            <option value="cash">Cash</option>
-                            <option value="digital">Digital</option>
+                            <option value="cash">{{ tr('Cash') }}</option>
+                            <option value="digital">{{ tr('Digital') }}</option>
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label for="balance" class="form-label fw-semibold">Saldo Awal</label>
+                        <label for="balance" class="form-label fw-semibold">{{ tr('Saldo Awal') }}</label>
                         <div class="input-group">
                             <span class="input-group-text">Rp</span>
                             <input type="text" class="form-control" id="balance" name="balance" value="0" required>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-save me-2"></i>Simpan</button>
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-save me-2"></i>{{ tr('Simpan') }}</button>
                 </form>
             </div>
         </div>
@@ -42,51 +43,52 @@
         <!-- Bagikan Dompet -->
         <div class="card mt-3">
             <div class="card-header bg-success text-white">
-                <i class="bi bi-share me-2"></i>Bagikan Dompet
+                <i class="bi bi-share me-2"></i>{{ tr('Bagikan Dompet') }}
             </div>
             <div class="card-body">
                 <form action="{{ url_for('share_wallet') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
-                        <label for="wallet_id" class="form-label fw-semibold">Pilih Dompet</label>
+                        <label for="wallet_id" class="form-label fw-semibold">{{ tr('Pilih Dompet') }}</label>
                         <select class="form-select" name="wallet_id" required>
-                            <option value="">-- Pilih Dompet --</option>
+                            <option value="">{{ tr('-- Pilih Dompet --') }}</option>
                             {% for wallet in owned %}
-                                <option value="{{ wallet.id }}">{{ wallet.name }} (Rp {{ "{:,.0f}".format(wallet.balance) }})</option>
+                                <option value="{{ wallet.id }}">{{ wallet.name }} (Rp {{ (wallet.balance)|rupiah }})</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label for="username" class="form-label fw-semibold">Username Penerima</label>
-                        <input type="text" class="form-control" name="username" placeholder="Contoh: jhon" required>
+                        <label for="username" class="form-label fw-semibold">{{ tr('Username Penerima') }}</label>
+                        <input type="text" class="form-control" name="username" placeholder="{{ tr('Contoh: jhon') }}" required>
                     </div>
                     <div class="mb-3">
-                        <label for="permission" class="form-label fw-semibold">Hak Akses</label>
+                        <label for="permission" class="form-label fw-semibold">{{ tr('Hak Akses') }}</label>
                         <select class="form-select" name="permission" required>
-                            <option value="view">Hanya Lihat</option>
-                            <option value="add">Lihat dan Tambah Transaksi</option>
+                            <option value="view">{{ tr('Hanya Lihat') }}</option>
+                            <option value="add">{{ tr('Lihat dan Tambah Transaksi') }}</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-success w-100"><i class="bi bi-send me-2"></i>Bagikan</button>
+                    <button type="submit" class="btn btn-success w-100"><i class="bi bi-send me-2"></i>{{ tr('Bagikan') }}</button>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="col-md-8">
+    <div class="col-md-8 order-1 order-md-2">
         <!-- Dompet Milik Sendiri -->
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <i class="bi bi-wallet2 me-2"></i>Dompet Saya
+                <i class="bi bi-wallet2 me-2"></i>{{ tr('Dompet Saya') }}
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Nama</th>
-                                <th>Tipe</th>
-                                <th>Saldo</th>
-                                <th class="text-end">Aksi</th>
+                                <th>{{ tr('Nama') }}</th>
+                                <th>{{ tr('Tipe') }}</th>
+                                <th>{{ tr('Saldo') }}</th>
+                                <th class="text-end">{{ tr('Aksi') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -95,24 +97,25 @@
                                 <td>{{ wallet.name }}</td>
                                 <td>
                                     {% if wallet.type == 'cash' %}
-                                        <span class="badge bg-info">Cash</span>
+                                        <span class="badge bg-info">{{ tr('Cash') }}</span>
                                     {% else %}
-                                        <span class="badge bg-secondary">Digital</span>
+                                        <span class="badge bg-secondary">{{ tr('Digital') }}</span>
                                     {% endif %}
                                 </td>
-                                <td class="fw-semibold">Rp {{ "{:,.0f}".format(wallet.balance) }}</td>
+                                <td class="fw-semibold">Rp {{ (wallet.balance)|rupiah }}</td>
                                 <td class="text-end">
                                     <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editWalletModal{{ wallet.id }}">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <a href="{{ url_for('delete_wallet', id=wallet.id) }}" class="btn btn-sm btn-danger delete-confirm">
-                                        <i class="bi bi-trash"></i>
-                                    </a>
+                                    <form action="{{ url_for('delete_wallet', id=wallet.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-danger delete-confirm" title="{{ tr('Hapus') }}"><i class="bi bi-trash"></i></button>
+                                    </form>
                                 </td>
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="4" class="text-center py-4">Belum ada dompet. Silakan tambah dompet baru.</td>
+                                <td colspan="4" class="text-center py-4">{{ tr('Belum ada dompet. Silakan tambah dompet baru.') }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -124,17 +127,17 @@
         <!-- Dompet yang Dibagikan kepada Saya -->
         <div class="card mt-3">
             <div class="card-header bg-info text-white">
-                <i class="bi bi-share-fill me-2"></i>Dompet yang Dibagikan kepada Saya
+                <i class="bi bi-share-fill me-2"></i>{{ tr('Dompet yang Dibagikan kepada Saya') }}
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Nama Dompet</th>
-                                <th>Pemilik</th>
-                                <th>Hak Akses</th>
-                                <th>Saldo</th>
+                                <th>{{ tr('Nama Dompet') }}</th>
+                                <th>{{ tr('Pemilik') }}</th>
+                                <th>{{ tr('Hak Akses') }}</th>
+                                <th>{{ tr('Saldo') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -144,16 +147,16 @@
                                 <td>{{ share.wallet.user.username }}</td>
                                 <td>
                                     {% if share.permission == 'view' %}
-                                        <span class="badge bg-secondary">Hanya Lihat</span>
+                                        <span class="badge bg-secondary">{{ tr('Hanya Lihat') }}</span>
                                     {% else %}
-                                        <span class="badge bg-success">Tambah Transaksi</span>
+                                        <span class="badge bg-success">{{ tr('Tambah Transaksi') }}</span>
                                     {% endif %}
                                 </td>
-                                <td class="fw-semibold">Rp {{ "{:,.0f}".format(share.wallet.balance) }}</td>
+                                <td class="fw-semibold">Rp {{ (share.wallet.balance)|rupiah }}</td>
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="4" class="text-center py-4">Belum ada dompet yang dibagikan kepada Anda.</td>
+                                <td colspan="4" class="text-center py-4">{{ tr('Belum ada dompet yang dibagikan kepada Anda.') }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -165,17 +168,17 @@
         <!-- Dompet yang Saya Bagikan (sebagai pemilik) -->
         <div class="card mt-3">
             <div class="card-header bg-warning text-white">
-                <i class="bi bi-send-fill me-2"></i>Dompet yang Saya Bagikan
+                <i class="bi bi-send-fill me-2"></i>{{ tr('Dompet yang Saya Bagikan') }}
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Dompet</th>
-                                <th>Dibagikan ke</th>
-                                <th>Hak Akses</th>
-                                <th class="text-end">Aksi</th>
+                                <th>{{ tr('Dompet') }}</th>
+                                <th>{{ tr('Dibagikan ke') }}</th>
+                                <th>{{ tr('Hak Akses') }}</th>
+                                <th class="text-end">{{ tr('Aksi') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -186,21 +189,22 @@
                                     <td>{{ share.shared_with_user.username }}</td>  <!-- Perbaikan di sini -->
                                     <td>
                                         {% if share.permission == 'view' %}
-                                            <span class="badge bg-secondary">Hanya Lihat</span>
+                                            <span class="badge bg-secondary">{{ tr('Hanya Lihat') }}</span>
                                         {% else %}
-                                            <span class="badge bg-success">Tambah Transaksi</span>
+                                            <span class="badge bg-success">{{ tr('Tambah Transaksi') }}</span>
                                         {% endif %}
                                     </td>
                                     <td class="text-end">
-                                        <a href="{{ url_for('unshare_wallet', id=share.id) }}" class="btn btn-sm btn-danger delete-confirm">
-                                            <i class="bi bi-x-circle"></i> Hentikan
-                                        </a>
+                                        <form action="{{ url_for('unshare_wallet', id=share.id) }}" method="post" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm btn-danger delete-confirm"><i class="bi bi-x-circle"></i> {{ tr('Hentikan') }}</button>
+                                        </form>
                                     </td>
                                 </tr>
                                 {% endfor %}
                             {% else %}
                             <tr>
-                                <td colspan="4" class="text-center py-4">Anda belum membagikan dompet apapun.</td>
+                                <td colspan="4" class="text-center py-4">{{ tr('Anda belum membagikan dompet apapun.') }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -218,25 +222,26 @@
         <div class="modal-content">
             <div class="modal-header bg-warning text-white">
                 <h5 class="modal-title" id="editWalletModalLabel{{ wallet.id }}">
-                    <i class="bi bi-pencil-square me-2"></i>Edit Dompet
+                    <i class="bi bi-pencil-square me-2"></i>{{ tr('Edit Dompet') }}
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form action="{{ url_for('edit_wallet', id=wallet.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label for="edit_name{{ wallet.id }}" class="form-label fw-semibold">Nama Dompet</label>
+                        <label for="edit_name{{ wallet.id }}" class="form-label fw-semibold">{{ tr('Nama Dompet') }}</label>
                         <input type="text" class="form-control" id="edit_name{{ wallet.id }}" name="name" value="{{ wallet.name }}" required>
                     </div>
                     <div class="mb-3">
-                        <label for="edit_type{{ wallet.id }}" class="form-label fw-semibold">Tipe</label>
+                        <label for="edit_type{{ wallet.id }}" class="form-label fw-semibold">{{ tr('Tipe') }}</label>
                         <select class="form-select" id="edit_type{{ wallet.id }}" name="type" required>
-                            <option value="cash" {% if wallet.type == 'cash' %}selected{% endif %}>Cash</option>
-                            <option value="digital" {% if wallet.type == 'digital' %}selected{% endif %}>Digital</option>
+                            <option value="cash" {% if wallet.type == 'cash' %}selected{% endif %}>{{ tr('Cash') }}</option>
+                            <option value="digital" {% if wallet.type == 'digital' %}selected{% endif %}>{{ tr('Digital') }}</option>
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label for="edit_balance{{ wallet.id }}" class="form-label fw-semibold">Saldo</label>
+                        <label for="edit_balance{{ wallet.id }}" class="form-label fw-semibold">{{ tr('Saldo') }}</label>
                         <div class="input-group">
                             <span class="input-group-text">Rp</span>
                             <input type="text" class="form-control" id="edit_balance{{ wallet.id }}" name="balance" value="{{ wallet.balance|int }}" required>
@@ -244,8 +249,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-warning"><i class="bi bi-check-lg me-2"></i>Simpan</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ tr('Batal') }}</button>
+                    <button type="submit" class="btn btn-warning"><i class="bi bi-check-lg me-2"></i>{{ tr('Simpan') }}</button>
                 </div>
             </form>
         </div>

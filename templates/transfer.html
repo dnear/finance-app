@@ -12,49 +12,50 @@
     <div class="col-md-6">
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <i class="bi bi-arrow-left-right me-2"></i>Transfer Antar Dompet
+                <i class="bi bi-arrow-left-right me-2"></i>{{ tr('Transfer Antar Dompet') }}
             </div>
             <div class="card-body">
                 <form method="post" id="transfer-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
-                        <label for="from_wallet" class="form-label fw-semibold">Dari Dompet</label>
+                        <label for="from_wallet" class="form-label fw-semibold">{{ tr('Dari Dompet') }}</label>
                         <select class="form-select" id="from_wallet" name="from_wallet" required>
-                            <option value="">-- Pilih Dompet Asal --</option>
+                            <option value="">{{ tr('-- Pilih Dompet Asal --') }}</option>
                             {% for w in wallets %}
-                                <option value="{{ w.id }}">{{ w.name }} (Rp {{ "{:,.0f}".format(w.balance) }})</option>
+                                <option value="{{ w.id }}">{{ w.name }} (Rp {{ (w.balance)|rupiah }})</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label for="to_wallet" class="form-label fw-semibold">Ke Dompet</label>
+                        <label for="to_wallet" class="form-label fw-semibold">{{ tr('Ke Dompet') }}</label>
                         <select class="form-select" id="to_wallet" name="to_wallet" required>
-                            <option value="">-- Pilih Dompet Tujuan --</option>
+                            <option value="">{{ tr('-- Pilih Dompet Tujuan --') }}</option>
                             {% for w in wallets %}
                                 <option value="{{ w.id }}">{{ w.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label for="amount_display" class="form-label fw-semibold">Jumlah Transfer</label>
+                        <label for="amount_display" class="form-label fw-semibold">{{ tr('Jumlah Transfer') }}</label>
                         <div class="input-group">
                             <input type="hidden" id="amount_raw" name="amount" value="0">
                             <input type="text" class="form-control" id="amount_display" name="amount_display" data-rupiah data-rupiah-prefix="true" data-raw-target="#amount_raw" inputmode="numeric" autocomplete="off" placeholder="Rp 0" required>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label for="fee_display" class="form-label fw-semibold">Biaya Transfer (opsional)</label>
+                        <label for="fee_display" class="form-label fw-semibold">{{ tr('Biaya Transfer (opsional)') }}</label>
                         <div class="input-group">
                             <input type="hidden" id="fee_raw" name="fee" value="0">
                             <input type="text" class="form-control" id="fee_display" name="fee_display" data-rupiah data-rupiah-prefix="true" data-raw-target="#fee_raw" inputmode="numeric" autocomplete="off" placeholder="Rp 0">
                         </div>
-                        <small class="text-muted">Biaya akan dikurangkan dari dompet asal</small>
+                        <small class="text-muted">{{ tr('Biaya akan dikurangkan dari dompet asal') }}</small>
                     </div>
                     <div class="mb-3">
-                        <label for="description" class="form-label fw-semibold">Deskripsi (opsional)</label>
-                        <input type="text" class="form-control" id="description" name="description" placeholder="Misal: Transfer bulanan">
+                        <label for="description" class="form-label fw-semibold">{{ tr('Deskripsi (opsional)') }}</label>
+                        <input type="text" class="form-control" id="description" name="description" placeholder="{{ tr('Misal: Transfer bulanan') }}">
                     </div>
                     <button type="submit" id="transfer-btn" class="btn btn-primary w-100">
-                        <span id="transfer-text"><i class="bi bi-send"></i> Transfer</span>
+                        <span id="transfer-text"><i class="bi bi-send"></i> {{ tr('Transfer') }}</span>
                         <span id="transfer-loading" style="display:none;">⏳ Memproses...</span>
                     </button>
                 </form>
