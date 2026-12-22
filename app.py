@@ -1,5 +1,4 @@
 from flask import Flask, render_template, redirect, url_for, request, flash, jsonify, send_file, send_from_directory
-from flask_caching import Cache
 from flask_wtf.csrf import CSRFProtect
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from models import db, User, Category, Wallet, Transaction, Budget, SharedWallet
@@ -88,8 +87,6 @@ app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{db_path.replace(os.sep, '/'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
-app.config['CACHE_TYPE'] = 'simple'
-app.config['CACHE_DEFAULT_TIMEOUT'] = 60
 
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 
@@ -104,8 +101,6 @@ MAX_PROFILE_IMAGE_PIXELS = 20_000_000
 PROFILE_JPEG_QUALITY = 78
 
 db.init_app(app)
-cache = Cache(config={"CACHE_TYPE": "simple"})
-cache.init_app(app)
 app.register_blueprint(api_bp)
 csrf = CSRFProtect(app)
 # API JSON dikecualikan dari token CSRF: request JSON lintas-origin memicu
@@ -171,7 +166,6 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 
-@cache.memoize(timeout=60)
 def get_dashboard_data(user_id, selected_month=None, trend_year=None):
     now = normalize_wib_storage(now_wib())
 
@@ -665,7 +659,6 @@ def add_transaction():
             transaction_type=ttype,
             date=trans_date,
         )
-        cache.delete_memoized(get_dashboard_data)
         logger.info(f"Transaction created: user={current_user.id}, amount={amount}")
         flash('Transaksi disimpan')
     except Exception as exc:
@@ -698,7 +691,6 @@ def edit_transaction(id):
             transaction_type=new_type,
             date=trans_date,
         )
-        cache.delete_memoized(get_dashboard_data)
         logger.info(f"Transaction updated: user={current_user.id}, transaction_id={id}, amount={new_amount}")
         flash('Transaksi diperbarui')
     except Exception as exc:
@@ -712,7 +704,6 @@ def delete_transaction(id):
     trans = Transaction.query.get_or_404(id)
     try:
         delete_transaction_service(trans, current_user.id)
-        cache.delete_memoized(get_dashboard_data)
         logger.info(f"Transaction deleted: user={current_user.id}, transaction_id={id}")
         flash('Transaksi dihapus')
     except Exception as exc:
@@ -1402,7 +1393,6 @@ def transfer():
                 fee=fee,
                 description=description,
             )
-            cache.delete_memoized(get_dashboard_data)
             logger.info(
                 f"Transfer completed: user={current_user.id}, from_wallet={from_wallet_id}, to_wallet={to_wallet_id}, amount={amount}, fee={fee}"
             )

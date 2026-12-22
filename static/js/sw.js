@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finance-app-v7';
+const CACHE_NAME = 'finance-app-v8';
 
 const STATIC_ASSETS = [
     '/offline',
@@ -66,7 +66,7 @@ self.addEventListener('fetch', event => {
     // STATIC ASSETS
     // Cache First
     // ================================
-    if (url.pathname.startsWith('/static/')) {
+    if (url.pathname.startsWith('/static/') && !url.pathname.startsWith('/static/uploads/')) {
 
         event.respondWith(
             caches.match(request)
@@ -97,7 +97,9 @@ self.addEventListener('fetch', event => {
 
     // ================================
     // HTML / APP PAGES
-    // Network First
+    // Network only: halaman terautentikasi tidak pernah disimpan di cache,
+    // supaya data keuangan tidak tertinggal di perangkat setelah logout.
+    // Saat offline, tampilkan halaman /offline.
     // ================================
     if (
         request.headers.get('accept')?.includes('text/html')
@@ -106,36 +108,7 @@ self.addEventListener('fetch', event => {
         event.respondWith(
 
             fetch(request)
-                .then(response => {
-
-                    // Simpan halaman HTML yang berhasil dibuka
-                    if (response && response.ok) {
-
-                        const responseClone = response.clone();
-
-                        caches.open(CACHE_NAME)
-                            .then(cache => {
-                                cache.put(request, responseClone);
-                            });
-                    }
-
-                    return response;
-                })
-
-                .catch(() => {
-
-                    // Jika offline, gunakan halaman yang pernah dibuka
-                    return caches.match(request)
-                        .then(cachedPage => {
-
-                            if (cachedPage) {
-                                return cachedPage;
-                            }
-
-                            // Kalau belum pernah dibuka
-                            return caches.match('/offline');
-                        });
-                })
+                .catch(() => caches.match('/offline'))
         );
 
         return;
