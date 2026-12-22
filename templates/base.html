@@ -37,7 +37,7 @@
     <nav class="navbar header navbar-expand-lg navbar-dark">
         <div class="container">
             <a class="navbar-brand fw-bold" href="{{ url_for('dashboard') }}">
-                <i class="bi bi-wallet2"></i> Finance App
+                <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="Logo Finance App" class="brand-logo"> Finance App
             </a>
             <div class="navbar-text text-white ms-auto d-flex align-items-center">
                 {{ current_user.username }}
