@@ -101,23 +101,40 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-// Grafik pemasukan vs pengeluaran bulan ini
-fetch('/api/chart-data')
+// Grafik pemasukan vs pengeluaran bulan ini dari data asli
+fetch('/api/income-expense-data')
   .then(response => response.json())
   .then(data => {
-    // Hitung total pemasukan dan pengeluaran dari data? Kita punya hanya pengeluaran.
-    // Untuk demo, kita buat dummy. Bisa buat API baru.
     new Chart(document.getElementById('incomeExpenseChart'), {
       type: 'bar',
       data: {
-        labels: ['Pemasukan', 'Pengeluaran'],
+        labels: data.labels,
         datasets: [{
           label: 'Jumlah (Rp)',
-          data: [5000000, 3000000], // contoh statis, seharusnya dari backend
+          data: [data.income, data.expense],
           backgroundColor: ['#28a745', '#dc3545']
         }]
+      },
+      options: {
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return 'Rp ' + new Intl.NumberFormat('id-ID').format(context.parsed.y);
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            ticks: {
+              callback: function(value) {
+                return 'Rp ' + new Intl.NumberFormat('id-ID', {notation: 'compact'}).format(value);
+              }
+            }
+          }
+        }
       }
     });
   });

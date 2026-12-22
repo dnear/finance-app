@@ -15,6 +15,11 @@
     <div class="card-body p-0">
         <!-- filter form -->
         <div class="p-3">
+            {% set filter_aktif = request.args.get('start_date') or request.args.get('end_date') or request.args.get('category_id') or request.args.get('wallet_id') or request.args.get('type') or request.args.get('search') %}
+            <button class="btn btn-outline-primary w-100 d-md-none mb-2" type="button" data-bs-toggle="collapse" data-bs-target="#transactionFilterCollapse" aria-expanded="{{ 'true' if filter_aktif else 'false' }}" aria-controls="transactionFilterCollapse">
+                <i class="bi bi-funnel me-1"></i> Filter{% if filter_aktif %} <span class="badge bg-primary">aktif</span>{% endif %}
+            </button>
+            <div class="collapse d-md-block{% if filter_aktif %} show{% endif %}" id="transactionFilterCollapse">
             <form class="transaction-filter-form" method="GET" action="{{ url_for('transactions') }}" id="transactionFilterForm">
                 <input type="hidden" name="per_page" value="{{ per_page }}">
                 <div class="transaction-filter-field">
@@ -35,9 +40,9 @@
                     </select>
                 </div>
                 <div class="transaction-filter-field">
-                    <label class="form-label">Wallet / Akun</label>
+                    <label class="form-label">Dompet</label>
                     <select name="wallet_id" class="form-select">
-                        <option value="">Semua Wallet</option>
+                        <option value="">Semua Dompet</option>
                         {% for wallet in wallets %}
                             <option value="{{ wallet.id }}" {% if request.args.get('wallet_id') == wallet.id|string or wallet_filter == wallet.id %}selected{% endif %}>{{ wallet.name }}</option>
                         {% endfor %}
@@ -47,8 +52,8 @@
                     <label class="form-label">Tipe</label>
                     <select name="type" class="form-select">
                         <option value="">Semua Tipe</option>
-                        <option value="income" {% if request.args.get('type') == 'income' or type_filter == 'income' %}selected{% endif %}>Income</option>
-                        <option value="expense" {% if request.args.get('type') == 'expense' or type_filter == 'expense' %}selected{% endif %}>Expense</option>
+                        <option value="income" {% if request.args.get('type') == 'income' or type_filter == 'income' %}selected{% endif %}>Pemasukan</option>
+                        <option value="expense" {% if request.args.get('type') == 'expense' or type_filter == 'expense' %}selected{% endif %}>Pengeluaran</option>
                     </select>
                 </div>
                 <div class="transaction-filter-field transaction-filter-search">
@@ -60,11 +65,12 @@
                         <button type="submit" class="btn btn-primary flex-fill flex-sm-grow-0">Filter</button>
                         <a href="{{ url_for('transactions') }}" class="btn btn-secondary flex-fill flex-sm-grow-0">Reset</a>
                         <button type="button" class="btn btn-outline-primary flex-fill flex-sm-grow-0" id="previewReportButton">
-                            <i class="bi bi-eye"></i> Preview Report
+                            <i class="bi bi-eye"></i> Pratinjau
                         </button>
                     </div>
                 </div>
             </form>
+            </div>
         </div>
         <!-- Desktop View (Table) -->
         {% if not transactions.items %}
