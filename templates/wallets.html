@@ -16,6 +16,7 @@
             </div>
             <div class="card-body">
                 <form action="{{ url_for('add_wallet') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
                         <label for="name" class="form-label fw-semibold">Nama Dompet</label>
                         <input type="text" class="form-control" id="name" name="name" placeholder="Contoh: Dompet Utama" required>
@@ -46,6 +47,7 @@
             </div>
             <div class="card-body">
                 <form action="{{ url_for('share_wallet') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
                         <label for="wallet_id" class="form-label fw-semibold">Pilih Dompet</label>
                         <select class="form-select" name="wallet_id" required>
@@ -105,9 +107,10 @@
                                     <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editWalletModal{{ wallet.id }}">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <a href="{{ url_for('delete_wallet', id=wallet.id) }}" class="btn btn-sm btn-danger delete-confirm">
-                                        <i class="bi bi-trash"></i>
-                                    </a>
+                                    <form action="{{ url_for('delete_wallet', id=wallet.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-danger delete-confirm" title="Hapus"><i class="bi bi-trash"></i></button>
+                                    </form>
                                 </td>
                             </tr>
                             {% else %}
@@ -192,9 +195,10 @@
                                         {% endif %}
                                     </td>
                                     <td class="text-end">
-                                        <a href="{{ url_for('unshare_wallet', id=share.id) }}" class="btn btn-sm btn-danger delete-confirm">
-                                            <i class="bi bi-x-circle"></i> Hentikan
-                                        </a>
+                                        <form action="{{ url_for('unshare_wallet', id=share.id) }}" method="post" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm btn-danger delete-confirm"><i class="bi bi-x-circle"></i> Hentikan</button>
+                                        </form>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -223,6 +227,7 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form action="{{ url_for('edit_wallet', id=wallet.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-body">
                     <div class="mb-3">
                         <label for="edit_name{{ wallet.id }}" class="form-label fw-semibold">Nama Dompet</label>

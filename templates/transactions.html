@@ -101,7 +101,7 @@
                         <td>
                             <div class="d-flex justify-content-center gap-1">
                                 <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editModal{{ t.id }}" title="Edit"><i class="bi bi-pencil"></i></button>
-                                <button type="button" class="btn btn-sm btn-danger delete-confirm" title="Hapus" data-delete-url="{{ url_for('delete_transaction', id=t.id) }}"><i class="bi bi-trash"></i></button>
+                                <form action="{{ url_for('delete_transaction', id=t.id) }}" method="post" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-sm btn-danger delete-confirm" title="Hapus"><i class="bi bi-trash"></i></button></form>
                             </div>
                         </td>
                     </tr>
@@ -147,7 +147,7 @@
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#editModal{{ t.id }}"><i class="bi bi-pencil me-2"></i>Edit</button></li>
-                            <li><button class="dropdown-item text-danger delete-confirm" type="button" data-delete-url="{{ url_for('delete_transaction', id=t.id) }}"><i class="bi bi-trash me-2"></i>Hapus</button></li>
+                            <li><form action="{{ url_for('delete_transaction', id=t.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="dropdown-item text-danger delete-confirm" type="submit"><i class="bi bi-trash me-2"></i>Hapus</button></form></li>
                         </ul>
                     </div>
                 </div>
@@ -300,6 +300,7 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form action="{{ url_for('edit_transaction', id=t.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-body">
                     <div class="mb-3">
                         <label for="date{{ t.id }}" class="form-label fw-semibold">Tanggal & Waktu</label>

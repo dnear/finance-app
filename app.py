@@ -1,5 +1,6 @@
 from flask import Flask, render_template, redirect, url_for, request, flash, jsonify, send_file, send_from_directory
 from flask_caching import Cache
+from flask_wtf.csrf import CSRFProtect
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from models import db, User, Category, Wallet, Transaction, Budget, SharedWallet
 from collections import defaultdict
@@ -84,6 +85,10 @@ db.init_app(app)
 cache = Cache(config={"CACHE_TYPE": "simple"})
 cache.init_app(app)
 app.register_blueprint(api_bp)
+csrf = CSRFProtect(app)
+# API JSON dikecualikan dari token CSRF: request JSON lintas-origin memicu
+# preflight CORS, dan klien API (mis. aplikasi Android) tidak punya token form.
+csrf.exempt(api_bp)
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
@@ -282,7 +287,7 @@ def login():
         flash('Username atau password salah')
     return render_template('login.html')
 
-@app.route('/logout')
+@app.route('/logout', methods=['POST'])
 @login_required
 def logout():
     logout_user()
@@ -397,7 +402,7 @@ def edit_category(id):
     flash('Kategori diperbarui')
     return redirect(url_for('categories'))
 
-@app.route('/category/delete/<int:id>')
+@app.route('/category/delete/<int:id>', methods=['POST'])
 @login_required
 def delete_category(id):
     cat = Category.query.get_or_404(id)
@@ -457,7 +462,7 @@ def edit_wallet(id):
         flash('Gagal memperbarui dompet', 'danger')
     return redirect(url_for('wallets'))
 
-@app.route('/wallet/delete/<int:id>')
+@app.route('/wallet/delete/<int:id>', methods=['POST'])
 @login_required
 def delete_wallet(id):
     wallet = Wallet.query.get_or_404(id)
@@ -621,7 +626,7 @@ def edit_transaction(id):
         flash(str(exc), 'danger')
     return redirect(url_for('transactions'))
 
-@app.route('/transaction/delete/<int:id>')
+@app.route('/transaction/delete/<int:id>', methods=['POST'])
 @login_required
 def delete_transaction(id):
     trans = Transaction.query.get_or_404(id)
@@ -1260,7 +1265,7 @@ def share_wallet():
     flash('Dompet dibagikan')
     return redirect(url_for('wallets'))
 
-@app.route('/unshare/wallet/<int:id>')
+@app.route('/unshare/wallet/<int:id>', methods=['POST'])
 @login_required
 def unshare_wallet(id):
     share = SharedWallet.query.get_or_404(id)

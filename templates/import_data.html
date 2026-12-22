@@ -17,6 +17,7 @@
                         <li><strong>Type:</strong> income atau expense</li>
                     </ul>
                     <form method="post" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
                             <label for="file" class="form-label">Pilih File CSV</label>
                             <input type="file" class="form-control" id="file" name="file" accept=".csv" required>

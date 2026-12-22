@@ -15,6 +15,7 @@
             <div class="card-header bg-primary text-white">Tambah Anggaran</div>
             <div class="card-body">
                 <form action="{{ url_for('add_budget') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
                         <label for="category_id" class="form-label">Kategori</label>
                         <select class="form-select" name="category_id" required>
@@ -93,6 +94,7 @@
                             </td>
                             <td class="hide-mobile">
                                 <form action="/budget/delete/{{ budget.id }}" method="POST" onsubmit="event.stopPropagation(); return confirm('Hapus budget ini?');" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
                                 </form>
                             </td>
@@ -121,6 +123,7 @@
                                     <div class="detail-item">
                                         <span>Aksi:</span>
                                         <form action="/budget/delete/{{ budget.id }}" method="POST" onsubmit="event.stopPropagation(); return confirm('Hapus budget ini?');" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
                                         </form>
                                     </div>

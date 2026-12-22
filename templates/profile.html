@@ -22,6 +22,7 @@
                                 {% endif %}
                             </div>
                             <form method="post" action="{{ url_for('upload_photo') }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <div class="mb-3">
                                     <input type="file" class="form-control" id="photo" name="photo" accept="image/*" required>
                                 </div>

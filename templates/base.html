@@ -125,7 +125,7 @@
                 </a>
                 <hr>
                 <a class="btn btn-outline-primary {% if request.endpoint == 'profile' %}active{% endif %}" href="{{ url_for('profile') }}"><i class="bi bi-person"></i> Profil</a>
-                <a class="btn btn-outline-danger" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                <form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-danger w-100 text-start"><i class="bi bi-box-arrow-right"></i> Logout</button></form>
             </div>
         </div>
     </div>
@@ -169,7 +169,7 @@
                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdownBottom">
                     <li><a class="dropdown-item" href="{{ url_for('profile') }}"><i class="bi bi-person"></i> Profil</a></li>
                     <li><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
+                    <li><form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> Logout</button></form></li>
                 </ul>
             </div>
         </div>
@@ -189,6 +189,7 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form action="{{ url_for('add_transaction') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="modal-body">
                         <div class="mb-3">
                             <label for="date" class="form-label fw-semibold">Tanggal & Waktu</label>

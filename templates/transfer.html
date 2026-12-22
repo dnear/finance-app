@@ -16,6 +16,7 @@
             </div>
             <div class="card-body">
                 <form method="post" id="transfer-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
                         <label for="from_wallet" class="form-label fw-semibold">Dari Dompet</label>
                         <select class="form-select" id="from_wallet" name="from_wallet" required>

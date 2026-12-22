@@ -15,10 +15,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            const deleteUrl = this.getAttribute('data-delete-url') || this.getAttribute('href');
-            if (deleteUrl) {
-                window.location.href = deleteUrl;
-            }
+            // Tombol submit form POST; konfirmasi cukup, browser yang mengirim.
         });
     });
 
