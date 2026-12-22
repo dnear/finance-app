@@ -9,7 +9,7 @@
 
 <div id="wallets-content" style="display:none;">
 <div class="row g-3">
-    <div class="col-md-4">
+    <div class="col-md-4 order-2 order-md-1">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <i class="bi bi-plus-circle me-2"></i>Tambah Dompet
@@ -53,7 +53,7 @@
                         <select class="form-select" name="wallet_id" required>
                             <option value="">-- Pilih Dompet --</option>
                             {% for wallet in owned %}
-                                <option value="{{ wallet.id }}">{{ wallet.name }} (Rp {{ "{:,.0f}".format(wallet.balance) }})</option>
+                                <option value="{{ wallet.id }}">{{ wallet.name }} (Rp {{ (wallet.balance)|rupiah }})</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -74,7 +74,7 @@
         </div>
     </div>
 
-    <div class="col-md-8">
+    <div class="col-md-8 order-1 order-md-2">
         <!-- Dompet Milik Sendiri -->
         <div class="card">
             <div class="card-header bg-primary text-white">
@@ -102,7 +102,7 @@
                                         <span class="badge bg-secondary">Digital</span>
                                     {% endif %}
                                 </td>
-                                <td class="fw-semibold">Rp {{ "{:,.0f}".format(wallet.balance) }}</td>
+                                <td class="fw-semibold">Rp {{ (wallet.balance)|rupiah }}</td>
                                 <td class="text-end">
                                     <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editWalletModal{{ wallet.id }}">
                                         <i class="bi bi-pencil"></i>
@@ -152,7 +152,7 @@
                                         <span class="badge bg-success">Tambah Transaksi</span>
                                     {% endif %}
                                 </td>
-                                <td class="fw-semibold">Rp {{ "{:,.0f}".format(share.wallet.balance) }}</td>
+                                <td class="fw-semibold">Rp {{ (share.wallet.balance)|rupiah }}</td>
                             </tr>
                             {% else %}
                             <tr>

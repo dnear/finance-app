@@ -8,7 +8,7 @@
       <div class="card h-100 shadow-sm border-0">
         <div class="card-body">
           <h6 class="text-muted mb-2">Total Saldo</h6>
-          <h3 class="mb-2">Rp {{ "{:,.0f}".format(total_balance) }}</h3>
+          <h3 class="mb-2">Rp {{ (total_balance)|rupiah }}</h3>
           <div class="small text-muted">💡 {{ smart_insight|default('Catat transaksi untuk insight') }}</div>
         </div>
       </div>
@@ -17,7 +17,7 @@
       <div class="card h-100 shadow-sm border-0">
         <div class="card-body">
           <h6 class="text-muted mb-2">Pemasukan Bulan Ini</h6>
-          <h4 class="text-success mb-0">Rp {{ "{:,.0f}".format(income|default(0)) }}</h4>
+          <h4 class="text-success mb-0">Rp {{ (income|default(0))|rupiah }}</h4>
         </div>
       </div>
     </div>
@@ -25,7 +25,7 @@
       <div class="card h-100 shadow-sm border-0">
         <div class="card-body">
           <h6 class="text-muted mb-2">Pengeluaran Bulan Ini</h6>
-          <h4 class="text-danger mb-0">Rp {{ "{:,.0f}".format(expense|default(0)) }}</h4>
+          <h4 class="text-danger mb-0">Rp {{ (expense|default(0))|rupiah }}</h4>
         </div>
       </div>
     </div>
@@ -124,7 +124,7 @@
                     </span>
                   </td>
                   <td class="text-end {{ 'text-success' if t.type=='income' else 'text-danger' }}">
-                    Rp {{ "{:,.0f}".format(t.amount) }}
+                    Rp {{ (t.amount)|rupiah }}
                   </td>
                 </tr>
                 {% else %}

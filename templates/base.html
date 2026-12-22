@@ -227,7 +227,7 @@
                             <select class="form-select" id="wallet_id" name="wallet_id" required>
                                 <option value="">Pilih Dompet</option>
                                 {% for wallet in wallets %}
-                                    <option value="{{ wallet.id }}">{{ wallet.name }} (Rp {{ "{:,.0f}".format(wallet.balance) }})</option>
+                                    <option value="{{ wallet.id }}">{{ wallet.name }} (Rp {{ (wallet.balance)|rupiah }})</option>
                                 {% endfor %}
                             </select>
                         </div>

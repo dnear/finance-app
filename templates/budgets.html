@@ -10,7 +10,7 @@
 
 <div id="budgets-content" style="display:none;">
 <div class="row">
-    <div class="col-md-4">
+    <div class="col-md-4 order-2 order-md-1">
         <div class="card">
             <div class="card-header bg-primary text-white">Tambah Anggaran</div>
             <div class="card-body">
@@ -42,15 +42,16 @@
             </div>
         </div>
     </div>
-    <div class="col-md-8">
+    <div class="col-md-8 order-1 order-md-2">
         <div class="card">
             <div class="card-header bg-primary text-white">Daftar Anggaran</div>
             <div class="card-body">
-                <table class="table table-hover">
+                <div class="table-responsive">
+                <table class="table table-hover text-nowrap">
                     <thead>
                         <tr>
                             <th>Kategori</th>
-                            <th>Target</th>
+                            <th class="hide-mobile">Target</th>
                             <th>Terpakai</th>
                             <th>Sisa</th>
                             <th class="hide-mobile">Penggunaan</th>
@@ -64,16 +65,24 @@
                         {% set terpakai = item.terpakai %}
                         {% set persentase = (terpakai / budget.amount * 100) if budget.amount > 0 else 0 %}
                         <tr class="budget-row" onclick="toggleBudgetDetail('details-{{ budget.id }}')">
-                            <td>{{ budget.category.name }}</td>
-                            <td><strong>Rp {{ "{:,.0f}".format(budget.amount) }}</strong></td>
+                            <td>
+                                {{ budget.category.name }}
+                                <div class="d-md-none mt-1">
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar {% if persentase > 100 %}bg-danger{% elif persentase > 80 %}bg-warning{% else %}bg-success{% endif %}" role="progressbar" style="width: {{ [persentase, 100]|min }}%" aria-valuenow="{{ persentase }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <small class="text-muted">{{ "%.0f"|format(persentase) }}% terpakai</small>
+                                </div>
+                            </td>
+                            <td class="hide-mobile"><strong>Rp {{ (budget.amount)|rupiah }}</strong></td>
                             <td class="{% if terpakai > budget.amount %}text-danger{% else %}text-success{% endif %}">
                                 <a href="#" class="text-decoration-none text-reset" onclick="event.stopPropagation(); showBudgetDetails({{ budget.id }}); return false;">
-                                    Rp {{ "{:,.0f}".format(terpakai) }}
+                                    Rp {{ (terpakai)|rupiah }}
                                 </a>
                             </td>
                             <td>
                                 <span class="{% if budget.amount - terpakai < 0 %}text-danger fw-bold{% else %}text-success{% endif %}">
-                                    Rp {{ "{:,.0f}".format([budget.amount - terpakai, 0]|max) }}
+                                    Rp {{ ([budget.amount - terpakai, 0]|max)|rupiah }}
                                 </span>
                             </td>
                             <td class="hide-mobile">
@@ -137,6 +146,7 @@
                         {% endfor %}
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>

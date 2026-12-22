@@ -90,6 +90,19 @@ app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 
+def format_rupiah(value):
+    """Format angka gaya Indonesia: pemisah ribuan titik, tanpa desimal."""
+    try:
+        return f"{float(value):,.0f}".replace(',', '.')
+    except (TypeError, ValueError):
+        return '0'
+
+
+@app.template_filter('rupiah')
+def rupiah_filter(value):
+    return format_rupiah(value)
+
+
 def safe_spreadsheet_cell(value):
     """Cegah formula injection saat export Excel/CSV dibuka di spreadsheet."""
     if isinstance(value, str) and value.lstrip()[:1] in ('=', '+', '-', '@', '\t', '\r'):
@@ -911,11 +924,11 @@ def export_budget_pdf(budget_id):
     # Summary Info
     summary_data = [
         [Paragraph("<b>Kategori</b>", normal_style), f": {budget.category.name}"],
-        [Paragraph("<b>Target Anggaran</b>", normal_style), f": Rp {budget.amount:,.0f}"],
-        [Paragraph("<b>Total Pengeluaran</b>", normal_style), f": Rp {total_expense:,.0f}"],
-        [Paragraph("<b>Total Pemasukan</b>", normal_style), f": Rp {total_income:,.0f}"],
-        [Paragraph("<b>Sisa Anggaran</b>", normal_style), f": Rp {remaining:,.0f}"],
-        [Paragraph("<b>Selisih (Informasi)</b>", normal_style), f": Rp {net:,.0f}"],
+        [Paragraph("<b>Target Anggaran</b>", normal_style), f": Rp {format_rupiah(budget.amount)}"],
+        [Paragraph("<b>Total Pengeluaran</b>", normal_style), f": Rp {format_rupiah(total_expense)}"],
+        [Paragraph("<b>Total Pemasukan</b>", normal_style), f": Rp {format_rupiah(total_income)}"],
+        [Paragraph("<b>Sisa Anggaran</b>", normal_style), f": Rp {format_rupiah(remaining)}"],
+        [Paragraph("<b>Selisih (Informasi)</b>", normal_style), f": Rp {format_rupiah(net)}"],
         [Paragraph("<b>Status</b>", normal_style), f": {'Melebihi' if total_expense > budget.amount else 'Aman'}"]
     ]
     
@@ -942,7 +955,7 @@ def export_budget_pdf(budget_id):
             to_wib(t.date).strftime('%d/%m/%Y'),
             Paragraph(xml_escape(t.description or ''), normal_style),
             t.wallet.name,
-            f"Rp {t.amount:,.0f}"
+            f"Rp {format_rupiah(t.amount)}"
         ])
     
     if len(transactions) == 0:
@@ -1241,9 +1254,9 @@ def export_pdf():
     # 2. Summary Card
     elements.append(Paragraph("Ringkasan", header_style))
     summary_data = [
-        ["Total Pemasukan", f"Rp {total_income:,.0f}"],
-        ["Total Pengeluaran", f"Rp {total_expense:,.0f}"],
-        ["Arus Kas Bersih", f"Rp {net_flow:,.0f}"]
+        ["Total Pemasukan", f"Rp {format_rupiah(total_income)}"],
+        ["Total Pengeluaran", f"Rp {format_rupiah(total_expense)}"],
+        ["Arus Kas Bersih", f"Rp {format_rupiah(net_flow)}"]
     ]
     
     summary_table = Table(summary_data, colWidths=[2.5*inch, 2.5*inch])
@@ -1269,7 +1282,7 @@ def export_pdf():
             Paragraph(xml_escape(t.description or ''), normal_style),
             t.category.name,
             'Masuk' if t.type == 'income' else 'Keluar',
-            f"Rp {t.amount:,.0f}"
+            f"Rp {format_rupiah(t.amount)}"
         ])
     
     if not transactions:
