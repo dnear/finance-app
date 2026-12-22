@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#3b82f6" id="theme-color-meta">
-    <title>Daftar - Finance App</title>
+    <title>{{ t('Daftar - Finance App') }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
     <style>
@@ -64,6 +64,7 @@
     </script>
 </head>
 <body>
+    <span class="lang-toggle"><a href="{{ url_for('set_language', lang='id') }}">ID</a> | <a href="{{ url_for('set_language', lang='en') }}">EN</a></span>
     <button type="button" class="theme-toggle-btn" id="themeToggle" aria-label="Toggle dark mode"><i class="bi bi-moon-stars-fill"></i></button>
     <div class="container">
         <div class="row justify-content-center">
@@ -73,7 +74,7 @@
                         <h4 class="mb-0">Finance App</h4>
                     </div>
                     <div class="card-body p-4">
-                        <h5 class="text-center mb-4">Daftar Akun Baru</h5>
+                        <h5 class="text-center mb-4">{{ t('Daftar Akun Baru') }}</h5>
                         {% with messages = get_flashed_messages() %}
                             {% if messages %}
                                 <div class="alert alert-danger">
@@ -84,21 +85,21 @@
                         <form method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <div class="mb-3">
-                                <label for="username" class="form-label">Username</label>
+                                <label for="username" class="form-label">{{ t('Username') }}</label>
                                 <input type="text" class="form-control" id="username" name="username" required>
                             </div>
                             <div class="mb-3">
-                                <label for="password" class="form-label">Password</label>
+                                <label for="password" class="form-label">{{ t('Password') }}</label>
                                 <input type="password" class="form-control" id="password" name="password" required>
                             </div>
                             <div class="mb-3">
-                                <label for="confirm" class="form-label">Konfirmasi Password</label>
+                                <label for="confirm" class="form-label">{{ t('Konfirmasi Password') }}</label>
                                 <input type="password" class="form-control" id="confirm" name="confirm" required>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100">Daftar</button>
+                            <button type="submit" class="btn btn-primary w-100">{{ t('Daftar') }}</button>
                         </form>
                         <p class="text-center mt-3">
-                            Sudah punya akun? <a href="{{ url_for('login') }}">Login</a>
+                            {{ t('Sudah punya akun?') }} <a href="{{ url_for('login') }}">{{ t('Login') }}</a>
                         </p>
                     </div>
                 </div>

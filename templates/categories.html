@@ -12,23 +12,23 @@
     <div class="col-md-4 order-2 order-md-1">
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <i class="bi bi-plus-circle me-2"></i>Tambah Kategori
+                <i class="bi bi-plus-circle me-2"></i>{{ t('Tambah Kategori') }}
             </div>
             <div class="card-body">
                 <form action="{{ url_for('add_category') }}" method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
-                        <label for="name" class="form-label fw-semibold">Nama Kategori</label>
-                        <input type="text" class="form-control" id="name" name="name" placeholder="Contoh: Makanan" required>
+                        <label for="name" class="form-label fw-semibold">{{ t('Nama Kategori') }}</label>
+                        <input type="text" class="form-control" id="name" name="name" placeholder="{{ t('Contoh: Makanan') }}" required>
                     </div>
                     <div class="mb-3">
-                        <label for="type" class="form-label fw-semibold">Tipe</label>
+                        <label for="type" class="form-label fw-semibold">{{ t('Tipe') }}</label>
                         <select class="form-select" id="type" name="type" required>
-                            <option value="income">Pemasukan</option>
-                            <option value="expense">Pengeluaran</option>
+                            <option value="income">{{ t('Pemasukan') }}</option>
+                            <option value="expense">{{ t('Pengeluaran') }}</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-save me-2"></i>Simpan</button>
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-save me-2"></i>{{ t('Simpan') }}</button>
                 </form>
             </div>
         </div>
@@ -37,16 +37,16 @@
     <div class="col-md-8 order-1 order-md-2">
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <i class="bi bi-tags me-2"></i>Daftar Kategori
+                <i class="bi bi-tags me-2"></i>{{ t('Daftar Kategori') }}
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Nama</th>
-                                <th>Tipe</th>
-                                <th class="text-end">Aksi</th>
+                                <th>{{ t('Nama') }}</th>
+                                <th>{{ t('Tipe') }}</th>
+                                <th class="text-end">{{ t('Aksi') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -55,9 +55,9 @@
                                 <td>{{ cat.name }}</td>
                                 <td>
                                     {% if cat.type == 'income' %}
-                                        <span class="badge bg-success">Pemasukan</span>
+                                        <span class="badge bg-success">{{ t('Pemasukan') }}</span>
                                     {% else %}
-                                        <span class="badge bg-danger">Pengeluaran</span>
+                                        <span class="badge bg-danger">{{ t('Pengeluaran') }}</span>
                                     {% endif %}
                                 </td>
                                 <td class="text-end">
@@ -66,13 +66,13 @@
                                     </button>
                                     <form action="{{ url_for('delete_category', id=cat.id) }}" method="post" class="d-inline">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="btn btn-sm btn-danger delete-confirm" title="Hapus"><i class="bi bi-trash"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-danger delete-confirm" title="{{ t('Hapus') }}"><i class="bi bi-trash"></i></button>
                                     </form>
                                 </td>
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="3" class="text-center py-4">Belum ada kategori. Silakan tambah kategori baru.</td>
+                                <td colspan="3" class="text-center py-4">{{ t('Belum ada kategori. Silakan tambah kategori baru.') }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -90,7 +90,7 @@
         <div class="modal-content">
             <div class="modal-header bg-warning text-white">
                 <h5 class="modal-title" id="editModalLabel{{ cat.id }}">
-                    <i class="bi bi-pencil-square me-2"></i>Edit Kategori
+                    <i class="bi bi-pencil-square me-2"></i>{{ t('Edit Kategori') }}
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -98,20 +98,20 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label for="edit_name{{ cat.id }}" class="form-label fw-semibold">Nama</label>
+                        <label for="edit_name{{ cat.id }}" class="form-label fw-semibold">{{ t('Nama') }}</label>
                         <input type="text" class="form-control" id="edit_name{{ cat.id }}" name="name" value="{{ cat.name }}" required>
                     </div>
                     <div class="mb-3">
-                        <label for="edit_type{{ cat.id }}" class="form-label fw-semibold">Tipe</label>
+                        <label for="edit_type{{ cat.id }}" class="form-label fw-semibold">{{ t('Tipe') }}</label>
                         <select class="form-select" id="edit_type{{ cat.id }}" name="type" required>
-                            <option value="income" {% if cat.type == 'income' %}selected{% endif %}>Pemasukan</option>
-                            <option value="expense" {% if cat.type == 'expense' %}selected{% endif %}>Pengeluaran</option>
+                            <option value="income" {% if cat.type == 'income' %}selected{% endif %}>{{ t('Pemasukan') }}</option>
+                            <option value="expense" {% if cat.type == 'expense' %}selected{% endif %}>{{ t('Pengeluaran') }}</option>
                         </select>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-warning"><i class="bi bi-check-lg me-2"></i>Simpan</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ t('Batal') }}</button>
+                    <button type="submit" class="btn btn-warning"><i class="bi bi-check-lg me-2"></i>{{ t('Simpan') }}</button>
                 </div>
             </form>
         </div>

@@ -55,7 +55,7 @@
     </style>
 </head>
 <body>
-    <h1>Laporan Keuangan</h1>
+    <h1>{{ t('Laporan Keuangan') }}</h1>
     <div class="meta">
         Kategori: {{ filters.category_id or 'Semua' }} |
         Mulai: {{ filters.start_date or '-' }} |
@@ -64,11 +64,11 @@
 
     <table class="summary">
         <tr>
-            <td><strong>Total Pemasukan</strong></td>
+            <td><strong>{{ t('Total Pemasukan') }}</strong></td>
             <td>Rp {{ (total_income)|rupiah }}</td>
-            <td><strong>Total Pengeluaran</strong></td>
+            <td><strong>{{ t('Total Pengeluaran') }}</strong></td>
             <td>Rp {{ (total_expense)|rupiah }}</td>
-            <td><strong>Selisih</strong></td>
+            <td><strong>{{ t('Selisih') }}</strong></td>
             <td>Rp {{ (net_total)|rupiah }}</td>
         </tr>
     </table>
@@ -76,10 +76,10 @@
     <table>
         <thead>
             <tr>
-                <th>Tanggal</th>
-                <th>Deskripsi</th>
-                <th>Jumlah</th>
-                <th>Kategori</th>
+                <th>{{ t('Tanggal') }}</th>
+                <th>{{ t('Deskripsi') }}</th>
+                <th>{{ t('Jumlah') }}</th>
+                <th>{{ t('Kategori') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -94,7 +94,7 @@
             </tr>
             {% else %}
             <tr>
-                <td colspan="4">Tidak ada transaksi untuk filter ini</td>
+                <td colspan="4">{{ t('Tidak ada transaksi untuk filter ini') }}</td>
             </tr>
             {% endfor %}
         </tbody>
