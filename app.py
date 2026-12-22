@@ -122,6 +122,7 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
         return
 
     cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON;")
     cursor.execute("PRAGMA journal_mode=DELETE;")
     cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.execute("PRAGMA cache_size=10000")
@@ -483,6 +484,11 @@ def delete_category(id):
     if cat.user_id != current_user.id:
         flash('Anda tidak memiliki akses')
         return redirect(url_for('categories'))
+    tx_count = Transaction.query.filter_by(category_id=cat.id).count()
+    budget_count = Budget.query.filter_by(category_id=cat.id).count()
+    if tx_count or budget_count:
+        flash(f'Kategori masih dipakai {tx_count} transaksi dan {budget_count} anggaran, tidak dapat dihapus', 'danger')
+        return redirect(url_for('categories'))
     db.session.delete(cat)
     db.session.commit()
     flash('Kategori dihapus')
@@ -756,7 +762,15 @@ def budgets():
 @app.route('/budget/add', methods=['POST'])
 @login_required
 def add_budget():
-    cat_id = int(request.form['category_id'])
+    try:
+        cat_id = int(request.form['category_id'])
+    except (TypeError, ValueError):
+        flash('Kategori tidak valid', 'danger')
+        return redirect(url_for('budgets'))
+    category = Category.query.get(cat_id)
+    if not category or category.user_id != current_user.id:
+        flash('Kategori tidak valid', 'danger')
+        return redirect(url_for('budgets'))
     start_date_raw = request.form.get('start_date')
     if not start_date_raw:
         return "Tanggal wajib diisi"
@@ -1316,16 +1330,26 @@ def export_pdf():
 @app.route('/share/wallet', methods=['POST'])
 @login_required
 def share_wallet():
-    wallet_id = request.form['wallet_id']
-    username = request.form['username']
-    permission = request.form['permission']
+    try:
+        wallet_id = int(request.form.get('wallet_id'))
+    except (TypeError, ValueError):
+        flash('Dompet tidak valid', 'danger')
+        return redirect(url_for('wallets'))
+    username = (request.form.get('username') or '').strip()
+    permission = request.form.get('permission')
+    if permission not in ('view', 'add'):
+        flash('Izin tidak valid', 'danger')
+        return redirect(url_for('wallets'))
     user_to_share = User.query.filter_by(username=username).first()
     if not user_to_share:
         flash('User tidak ditemukan')
         return redirect(url_for('wallets'))
+    if user_to_share.id == current_user.id:
+        flash('Tidak dapat membagikan dompet ke diri sendiri', 'danger')
+        return redirect(url_for('wallets'))
     # Cek apakah wallet milik current_user
     wallet = Wallet.query.get(wallet_id)
-    if wallet.user_id != current_user.id:
+    if not wallet or wallet.user_id != current_user.id:
         flash('Anda hanya dapat membagikan dompet milik sendiri')
         return redirect(url_for('wallets'))
     # Cek apakah sudah ada
