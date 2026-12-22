@@ -49,7 +49,21 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 app = Flask(__name__)
 logger = setup_logger()
 # gunakan environment variable untuk secret key agar tidak tersimpan di kode
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'kunci-rahasia-ubah-sekarang')
+secret_key = os.environ.get('SECRET_KEY', '').strip()
+if not secret_key or secret_key == 'kunci-rahasia-ubah-sekarang':
+    raise RuntimeError(
+        'SECRET_KEY belum diatur. Isi .env dengan string acak panjang '
+        '(mis. hasil secrets.token_hex(32)) sebelum menjalankan aplikasi.'
+    )
+app.config['SECRET_KEY'] = secret_key
+# Cookie sesi: HttpOnly + SameSite; Secure diaktifkan lewat env saat di belakang HTTPS
+_cookie_secure = os.environ.get('COOKIE_SECURE', '').strip().lower() in ('1', 'true', 'yes')
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = _cookie_secure
+app.config['REMEMBER_COOKIE_HTTPONLY'] = True
+app.config['REMEMBER_COOKIE_SAMESITE'] = 'Lax'
+app.config['REMEMBER_COOKIE_SECURE'] = _cookie_secure
 # durasi cookie untuk fitur "ingat saya" (opsional, default 365 hari)
 from datetime import timedelta
 app.config['REMEMBER_COOKIE_DURATION'] = timedelta(days=30)
@@ -113,6 +127,39 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
     cursor.execute("PRAGMA cache_size=10000")
     cursor.execute("PRAGMA temp_store=MEMORY")
     cursor.close()
+
+# Rate limit login/register: maks 5 kegagalan per IP+username dalam 5 menit.
+# In-memory per proses; dengan 2 worker Gunicorn batas efektifnya dua kali lipat.
+import threading
+import time as _time
+
+_auth_failures = {}
+_auth_lock = threading.Lock()
+AUTH_MAX_FAILURES = 5
+AUTH_WINDOW_SECONDS = 300
+
+
+def _auth_key(username):
+    return (request.remote_addr or '-', (username or '').strip().lower())
+
+
+def auth_rate_limited(username):
+    now = _time.time()
+    with _auth_lock:
+        fails = [t for t in _auth_failures.get(_auth_key(username), []) if now - t < AUTH_WINDOW_SECONDS]
+        _auth_failures[_auth_key(username)] = fails
+        return len(fails) >= AUTH_MAX_FAILURES
+
+
+def record_auth_failure(username):
+    with _auth_lock:
+        _auth_failures.setdefault(_auth_key(username), []).append(_time.time())
+
+
+def clear_auth_failures(username):
+    with _auth_lock:
+        _auth_failures.pop(_auth_key(username), None)
+
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -253,8 +300,21 @@ def _get_budget_period(budget):
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
-        username = request.form['username']
-        password = request.form['password']
+        username = (request.form.get('username') or '').strip()
+        password = request.form.get('password') or ''
+        confirm = request.form.get('confirm') or ''
+        if auth_rate_limited(username):
+            flash('Terlalu banyak percobaan, coba lagi beberapa menit lagi')
+            return redirect(url_for('register'))
+        if len(username) < 3 or len(username) > 50:
+            flash('Username harus 3-50 karakter')
+            return redirect(url_for('register'))
+        if len(password) < 8:
+            flash('Password minimal 8 karakter')
+            return redirect(url_for('register'))
+        if password != confirm:
+            flash('Konfirmasi password tidak cocok')
+            return redirect(url_for('register'))
         # Cek apakah username sudah ada
         existing_user = User.query.filter_by(username=username).first()
         if existing_user:
@@ -286,12 +346,18 @@ def register():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        user = User.query.filter_by(username=request.form['username']).first()
-        if user and user.check_password(request.form['password']):
+        username = (request.form.get('username') or '').strip()
+        if auth_rate_limited(username):
+            flash('Terlalu banyak percobaan login, coba lagi beberapa menit lagi')
+            return render_template('login.html')
+        user = User.query.filter_by(username=username).first()
+        if user and user.check_password(request.form.get('password') or ''):
+            clear_auth_failures(username)
             # cek apakah user memilih "ingat saya"
             remember = True if request.form.get('remember') else False
             login_user(user, remember=remember)
             return redirect(url_for('dashboard'))
+        record_auth_failure(username)
         flash('Username atau password salah')
     return render_template('login.html')
 
@@ -1479,6 +1545,9 @@ def change_password():
             flash('Password saat ini salah')
             return redirect(url_for('change_password'))
         
+        if len(new_password or '') < 8:
+            flash('Password baru minimal 8 karakter')
+            return redirect(url_for('change_password'))
         if new_password != confirm_password:
             flash('Password baru tidak cocok')
             return redirect(url_for('change_password'))
