@@ -12,7 +12,7 @@ from dateutil.relativedelta import relativedelta
 from utils.datetime_utils import WIB, now_wib, to_wib
 from utils.logger import setup_logger
 from api import api_bp
-from i18n import SUPPORTED_LANGS, get_lang, translate as t
+from i18n import SUPPORTED_LANGS, get_lang, translate
 from services.transaction_service import (
     calculate_transaction_totals,
     create_transaction,
@@ -125,7 +125,7 @@ csrf.exempt(api_bp)
 
 @app.context_processor
 def inject_i18n():
-    return {'t': t, 'lang': get_lang()}
+    return {'tr': translate, 'lang': get_lang()}
 
 
 @app.route('/language/<lang>')
@@ -347,7 +347,7 @@ def register():
         # Cek apakah username sudah ada
         existing_user = User.query.filter_by(username=username).first()
         if existing_user:
-            flash(t('Username sudah digunakan'))
+            flash(translate('Username sudah digunakan'))
             return redirect(url_for('register'))
         user = User(username=username)
         user.set_password(password)  # Hash password sebelum menyimpan
@@ -368,7 +368,7 @@ def register():
         ]
         db.session.add_all(default_categories)
         db.session.commit()
-        flash(t('Registrasi berhasil, silakan login'))
+        flash(translate('Registrasi berhasil, silakan login'))
         return redirect(url_for('login'))
     return render_template('register.html')
 
@@ -387,7 +387,7 @@ def login():
             login_user(user, remember=remember)
             return redirect(url_for('dashboard'))
         record_auth_failure(username)
-        flash(t('Username atau password salah'))
+        flash(translate('Username atau password salah'))
     return render_template('login.html')
 
 @app.route('/logout', methods=['POST'])
@@ -497,12 +497,12 @@ def add_category():
 def edit_category(id):
     cat = Category.query.get_or_404(id)
     if cat.user_id != current_user.id:
-        flash(t('Anda tidak memiliki akses'))
+        flash(translate('Anda tidak memiliki akses'))
         return redirect(url_for('categories'))
     cat.name = request.form['name']
     cat.type = request.form['type']
     db.session.commit()
-    flash(t('Kategori diperbarui'))
+    flash(translate('Kategori diperbarui'))
     return redirect(url_for('categories'))
 
 @app.route('/category/delete/<int:id>', methods=['POST'])
@@ -510,7 +510,7 @@ def edit_category(id):
 def delete_category(id):
     cat = Category.query.get_or_404(id)
     if cat.user_id != current_user.id:
-        flash(t('Anda tidak memiliki akses'))
+        flash(translate('Anda tidak memiliki akses'))
         return redirect(url_for('categories'))
     tx_count = Transaction.query.filter_by(category_id=cat.id).count()
     budget_count = Budget.query.filter_by(category_id=cat.id).count()
@@ -519,7 +519,7 @@ def delete_category(id):
         return redirect(url_for('categories'))
     db.session.delete(cat)
     db.session.commit()
-    flash(t('Kategori dihapus'))
+    flash(translate('Kategori dihapus'))
     return redirect(url_for('categories'))
 
 @app.route('/wallets')
@@ -694,7 +694,7 @@ def add_transaction():
             date=trans_date,
         )
         logger.info(f"Transaction created: user={current_user.id}, amount={amount}")
-        flash(t('Transaksi disimpan'))
+        flash(translate('Transaksi disimpan'))
     except Exception as exc:
         logger.error('Transaction create error', exc_info=True)
         flash(str(exc), 'danger')
@@ -726,7 +726,7 @@ def edit_transaction(id):
             date=trans_date,
         )
         logger.info(f"Transaction updated: user={current_user.id}, transaction_id={id}, amount={new_amount}")
-        flash(t('Transaksi diperbarui'))
+        flash(translate('Transaksi diperbarui'))
     except Exception as exc:
         logger.error('Transaction update error', exc_info=True)
         flash(str(exc), 'danger')
@@ -739,7 +739,7 @@ def delete_transaction(id):
     try:
         delete_transaction_service(trans, current_user.id)
         logger.info(f"Transaction deleted: user={current_user.id}, transaction_id={id}")
-        flash(t('Transaksi dihapus'))
+        flash(translate('Transaksi dihapus'))
     except Exception as exc:
         logger.error('Transaction delete error', exc_info=True)
         flash(str(exc), 'danger')
@@ -790,11 +790,11 @@ def add_budget():
     try:
         cat_id = int(request.form['category_id'])
     except (TypeError, ValueError):
-        flash(t('Kategori tidak valid'), 'danger')
+        flash(translate('Kategori tidak valid'), 'danger')
         return redirect(url_for('budgets'))
     category = Category.query.get(cat_id)
     if not category or category.user_id != current_user.id:
-        flash(t('Kategori tidak valid'), 'danger')
+        flash(translate('Kategori tidak valid'), 'danger')
         return redirect(url_for('budgets'))
     start_date_raw = request.form.get('start_date')
     if not start_date_raw:
@@ -822,7 +822,7 @@ def add_budget():
     )
     db.session.add(new_budget)
     db.session.commit()
-    flash(t('Anggaran disimpan'))
+    flash(translate('Anggaran disimpan'))
     return redirect(url_for('budgets'))
 
 @app.route('/budget/delete/<int:id>', methods=['POST'])
@@ -831,7 +831,7 @@ def delete_budget(id):
     budget = Budget.query.filter_by(id=id, user_id=current_user.id).first_or_404()
     db.session.delete(budget)
     db.session.commit()
-    flash(t('Anggaran dihapus'))
+    flash(translate('Anggaran dihapus'))
     return redirect(url_for('budgets'))
 
 @app.route('/api/budget-details/<int:budget_id>')
@@ -1358,16 +1358,16 @@ def share_wallet():
     try:
         wallet_id = int(request.form.get('wallet_id'))
     except (TypeError, ValueError):
-        flash(t('Dompet tidak valid'), 'danger')
+        flash(translate('Dompet tidak valid'), 'danger')
         return redirect(url_for('wallets'))
     username = (request.form.get('username') or '').strip()
     permission = request.form.get('permission')
     if permission not in ('view', 'add'):
-        flash(t('Izin tidak valid'), 'danger')
+        flash(translate('Izin tidak valid'), 'danger')
         return redirect(url_for('wallets'))
     user_to_share = User.query.filter_by(username=username).first()
     if not user_to_share:
-        flash(t('User tidak ditemukan'))
+        flash(translate('User tidak ditemukan'))
         return redirect(url_for('wallets'))
     if user_to_share.id == current_user.id:
         flash('Tidak dapat membagikan dompet ke diri sendiri', 'danger')
@@ -1385,7 +1385,7 @@ def share_wallet():
         share = SharedWallet(wallet_id=wallet_id, shared_with_id=user_to_share.id, permission=permission)
         db.session.add(share)
     db.session.commit()
-    flash(t('Dompet dibagikan'))
+    flash(translate('Dompet dibagikan'))
     return redirect(url_for('wallets'))
 
 @app.route('/unshare/wallet/<int:id>', methods=['POST'])
@@ -1398,7 +1398,7 @@ def unshare_wallet(id):
         return redirect(url_for('wallets'))
     db.session.delete(share)
     db.session.commit()
-    flash(t('Berbagi dompet dihentikan'))
+    flash(translate('Berbagi dompet dihentikan'))
     return redirect(url_for('wallets'))
 
 # ================== FITUR TRANSFER ==================
@@ -1602,7 +1602,7 @@ def change_password():
         
         current_user.set_password(new_password)  # Hash password baru sebelum menyimpan
         db.session.commit()
-        flash(t('Password berhasil diubah'))
+        flash(translate('Password berhasil diubah'))
         return redirect(url_for('profile'))
     
     return render_template('change_password.html')

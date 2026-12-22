@@ -4,17 +4,17 @@
 <div class="card report-preview-card">
     <div class="card-header bg-transparent d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
-            <i class="bi bi-eye me-2"></i>{{ t('Preview Laporan') }}
+            <i class="bi bi-eye me-2"></i>{{ tr('Preview Laporan') }}
         </div>
         <div class="d-flex flex-wrap gap-2">
             <a href="{{ url_for('transactions', category_id=filters.category_id, start_date=filters.start_date, end_date=filters.end_date) }}" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-arrow-left"></i> {{ t('Kembali') }}
+                <i class="bi bi-arrow-left"></i> {{ tr('Kembali') }}
             </a>
             <a href="{{ url_for('export_excel', category_id=filters.category_id, start_date=filters.start_date, end_date=filters.end_date) }}" class="btn btn-success btn-sm">
-                <i class="bi bi-file-excel"></i> {{ t('Export Excel') }}
+                <i class="bi bi-file-excel"></i> {{ tr('Export Excel') }}
             </a>
             <a href="{{ url_for('export_pdf', category_id=filters.category_id, start_date=filters.start_date, end_date=filters.end_date) }}" class="btn btn-danger btn-sm">
-                <i class="bi bi-file-pdf"></i> {{ t('Export PDF') }}
+                <i class="bi bi-file-pdf"></i> {{ tr('Export PDF') }}
             </a>
         </div>
     </div>
@@ -23,26 +23,26 @@
         <div class="row g-3 mb-3">
             <div class="col-12 col-md-4">
                 <div class="preview-summary-box">
-                    <div class="preview-summary-label">{{ t('Total Pemasukan') }}</div>
+                    <div class="preview-summary-label">{{ tr('Total Pemasukan') }}</div>
                     <div class="preview-summary-value income">Rp {{ (total_income)|rupiah }}</div>
                 </div>
             </div>
             <div class="col-12 col-md-4">
                 <div class="preview-summary-box">
-                    <div class="preview-summary-label">{{ t('Total Pengeluaran') }}</div>
+                    <div class="preview-summary-label">{{ tr('Total Pengeluaran') }}</div>
                     <div class="preview-summary-value expense">Rp {{ (total_expense)|rupiah }}</div>
                 </div>
             </div>
             <div class="col-12 col-md-4">
                 <div class="preview-summary-box">
-                    <div class="preview-summary-label">{{ t('Selisih') }}</div>
+                    <div class="preview-summary-label">{{ tr('Selisih') }}</div>
                     <div class="preview-summary-value {{ 'income' if net_total >= 0 else 'expense' }}">Rp {{ (net_total)|rupiah }}</div>
                 </div>
             </div>
         </div>
 
         <div class="preview-filter-note mb-3">
-            <span class="me-3"><strong>{{ t('Kategori:') }}</strong> {{ filters.category_id or 'Semua' }}</span>
+            <span class="me-3"><strong>{{ tr('Kategori:') }}</strong> {{ filters.category_id or 'Semua' }}</span>
             <span class="me-3"><strong>Mulai:</strong> {{ filters.start_date or '-' }}</span>
             <span><strong>Sampai:</strong> {{ filters.end_date or '-' }}</span>
         </div>
@@ -51,10 +51,10 @@
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th>{{ t('Tanggal') }}</th>
-                        <th>{{ t('Deskripsi') }}</th>
-                        <th>{{ t('Jumlah') }}</th>
-                        <th>{{ t('Kategori') }}</th>
+                        <th>{{ tr('Tanggal') }}</th>
+                        <th>{{ tr('Deskripsi') }}</th>
+                        <th>{{ tr('Jumlah') }}</th>
+                        <th>{{ tr('Kategori') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -69,7 +69,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="4" class="text-center text-muted py-4">{{ t('Tidak ada transaksi untuk filter ini') }}</td>
+                        <td colspan="4" class="text-center text-muted py-4">{{ tr('Tidak ada transaksi untuk filter ini') }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
