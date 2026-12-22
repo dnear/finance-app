@@ -1530,7 +1530,7 @@ small {
     --radius-md: 14px;
     --shadow-soft: 0 10px 30px rgba(15, 23, 42, 0.08);
     --shadow-lift: 0 16px 40px rgba(37, 99, 235, 0.22);
-    --gradient-primary: linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #7c3aed 100%);
+    --gradient-primary: linear-gradient(135deg, #0a1c38 0%, #0d3b5c 55%, #0f766e 100%);
     --gradient-success: linear-gradient(135deg, #059669, #10b981);
     --gradient-warning: linear-gradient(135deg, #d97706, #f59e0b);
     --gradient-info: linear-gradient(135deg, #0284c7, #06b6d4);
@@ -1550,7 +1550,7 @@ body {
 
 .header {
     background: var(--gradient-primary) !important;
-    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.28);
+    box-shadow: 0 8px 24px rgba(10, 28, 56, 0.35);
     border: 0;
 }
 .header .navbar-brand { letter-spacing: -0.02em; }
@@ -1589,7 +1589,7 @@ body {
     transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
 }
 .btn:active { transform: scale(0.97); }
-.btn-primary { background: var(--gradient-primary); border: 0; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28); }
+.btn-primary { background: var(--gradient-primary); border: 0; box-shadow: 0 8px 20px rgba(13, 59, 92, 0.32); }
 .btn-primary:hover, .btn-primary:focus { filter: brightness(1.07); background: var(--gradient-primary); }
 .btn-success { background: var(--gradient-success); border: 0; }
 .btn-sm { border-radius: 10px; padding: 0.35rem 0.7rem; }
@@ -1626,7 +1626,7 @@ body {
 
 .floating-btn {
     background: var(--gradient-primary) !important;
-    box-shadow: 0 14px 30px rgba(79, 70, 229, 0.42);
+    box-shadow: 0 14px 30px rgba(15, 118, 110, 0.42);
     border: 0;
 }
 .floating-btn:active { transform: scale(0.94); }
