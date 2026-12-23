@@ -35,17 +35,14 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Auto hide alert setelah 3 detik
-    setTimeout(function() {
-        const alerts = document.querySelectorAll('.flash-alert[data-auto-hide="true"]');
-        alerts.forEach(alert => {
-            if (typeof bootstrap !== 'undefined') {
-                bootstrap.Alert.getOrCreateInstance(alert).close();
-            } else {
-                alert.remove();
-            }
-        });
-    }, 3000);
+    // Toast mengambang: sukses hilang 3,5 detik, error diberi waktu baca lebih lama
+    document.querySelectorAll('.flash-alert[data-auto-hide="true"]').forEach(function (alert) {
+        var delay = (alert.classList.contains('alert-danger') || alert.classList.contains('alert-error')) ? 6000 : 3500;
+        setTimeout(function () {
+            alert.classList.add('flash-hide');
+            setTimeout(function () { alert.remove(); }, 320);
+        }, delay);
+    });
 
     // Smooth scroll untuk anchor
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
