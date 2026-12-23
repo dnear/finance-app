@@ -178,7 +178,7 @@
         <div class="report-preview-panel">
             <div class="report-preview-header">
                 <div>
-                    <h5 class="mb-1" id="reportPreviewTitle"><i class="bi bi-eye me-2"></i>Preview Report</h5>
+                    <h5 class="mb-1" id="reportPreviewTitle"><i class="bi bi-eye me-2"></i>{{ tr('Pratinjau Laporan') }}</h5>
                     <div class="report-preview-subtitle">{{ tr('Data transaksi sesuai filter aktif') }}</div>
                 </div>
                 <button type="button" class="report-preview-close" id="closePreviewModal" aria-label="Close preview">
@@ -218,14 +218,14 @@
                         </div>
                         <div class="col-12 col-md-4">
                             <div class="preview-summary-box">
-                                <div class="preview-summary-label">Balance</div>
+                                <div class="preview-summary-label">{{ tr('Saldo') }}</div>
                                 <div class="preview-summary-value" id="previewBalance">Rp 0</div>
                             </div>
                         </div>
                     </div>
 
                     <div class="preview-chart-card" id="previewChartCard">
-                        <div class="preview-chart-title">Income vs Expense</div>
+                        <div class="preview-chart-title">{{ tr('Pemasukan') }} vs {{ tr('Pengeluaran') }}</div>
                         <div class="preview-chart-bars" id="previewChartBars" aria-live="polite"></div>
                     </div>
 
@@ -271,9 +271,9 @@
 {% set query_suffix = '&' ~ pagination_query if pagination_query else '' %}
 <div class="pagination-container" aria-label="Pagination navigation">
     {% if transactions.has_prev %}
-    <a class="btn-nav" href="?page={{ transactions.prev_num }}{{ query_suffix }}">{{ tr('‹ Sebelumnya') }}</a>
+    <a class="btn-nav" href="?page={{ transactions.prev_num }}{{ query_suffix }}" aria-label="{{ tr('‹ Sebelumnya') }}"><i class="bi bi-chevron-left"></i><span class="btn-nav-label">{{ tr('Sebelumnya') }}</span></a>
     {% else %}
-    <span class="btn-nav disabled" aria-disabled="true">{{ tr('‹ Sebelumnya') }}</span>
+    <span class="btn-nav disabled" aria-disabled="true"><i class="bi bi-chevron-left"></i><span class="btn-nav-label">{{ tr('Sebelumnya') }}</span></span>
     {% endif %}
 
     <div class="pagination-numbers">
@@ -282,16 +282,16 @@
             <span class="page active" aria-current="page">{{ page_num }}</span>
             {% elif page_num <= 2 or page_num > transactions.pages - 2 or (page_num >= transactions.page - 1 and page_num <= transactions.page + 1) %}
             <a class="page" href="?page={{ page_num }}{{ query_suffix }}">{{ page_num }}</a>
-            {% elif page_num == 3 or page_num == transactions.pages - 2 %}
+            {% elif (page_num == 3 and transactions.page > 4) or (page_num == transactions.pages - 2 and transactions.page < transactions.pages - 3) %}
             <span class="dots">...</span>
             {% endif %}
         {% endfor %}
     </div>
 
     {% if transactions.has_next %}
-    <a class="btn-nav" href="?page={{ transactions.next_num }}{{ query_suffix }}">{{ tr('Selanjutnya ›') }}</a>
+    <a class="btn-nav" href="?page={{ transactions.next_num }}{{ query_suffix }}" aria-label="{{ tr('Selanjutnya ›') }}"><span class="btn-nav-label">{{ tr('Selanjutnya') }}</span><i class="bi bi-chevron-right"></i></a>
     {% else %}
-    <span class="btn-nav disabled" aria-disabled="true">{{ tr('Selanjutnya ›') }}</span>
+    <span class="btn-nav disabled" aria-disabled="true"><span class="btn-nav-label">{{ tr('Selanjutnya') }}</span><i class="bi bi-chevron-right"></i></span>
     {% endif %}
 </div>
 {% endif %}

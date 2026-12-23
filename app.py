@@ -18,6 +18,8 @@ from services.transaction_service import (
     create_transaction,
     delete_transaction as delete_transaction_service,
     get_filtered_transactions,
+    own_scope_filter,
+    visible_transactions_query,
     normalize_wib_storage,
     parse_positive_amount,
     parse_transaction_datetime,
@@ -151,9 +153,14 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
         return
 
     cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA busy_timeout=5000")
     cursor.execute("PRAGMA foreign_keys=ON;")
-    cursor.execute("PRAGMA journal_mode=DELETE;")
-    cursor.execute("PRAGMA synchronous=NORMAL")
+    # journal_mode hanya diubah bila belum WAL: mengubahnya di setiap koneksi
+    # baru berebut kunci eksklusif dan bisa membuat worker macet saat boot.
+    mode = cursor.execute("PRAGMA journal_mode").fetchone()
+    if not mode or str(mode[0]).lower() != 'wal':
+        cursor.execute("PRAGMA journal_mode=WAL;")
+    cursor.execute("PRAGMA synchronous=FULL")
     cursor.execute("PRAGMA cache_size=10000")
     cursor.execute("PRAGMA temp_store=MEMORY")
     cursor.close()
@@ -210,7 +217,7 @@ def get_dashboard_data(user_id, selected_month=None, trend_year=None):
 
     chart_query = Transaction.query.options(
         joinedload(Transaction.category),
-    ).filter_by(user_id=user_id)
+    ).filter(own_scope_filter(user_id))
 
     if selected_month:
         try:
@@ -241,7 +248,7 @@ def get_dashboard_data(user_id, selected_month=None, trend_year=None):
     if not trend_year:
         trend_year = now.year
 
-    trend_transactions = Transaction.query.filter_by(user_id=user_id).filter(
+    trend_transactions = Transaction.query.filter(own_scope_filter(user_id)).filter(
         db.extract('year', Transaction.date) == trend_year
     ).all()
 
@@ -262,7 +269,7 @@ def get_dashboard_data(user_id, selected_month=None, trend_year=None):
     recent_transactions = Transaction.query.options(
         joinedload(Transaction.category),
         joinedload(Transaction.wallet),
-    ).filter_by(user_id=user_id).order_by(Transaction.date.desc()).limit(5).all()
+    ).filter(own_scope_filter(user_id)).order_by(Transaction.date.desc()).limit(5).all()
 
     return {
         'total_balance': total_balance,
@@ -305,15 +312,42 @@ os.makedirs(os.path.join(app.root_path, 'instance'), exist_ok=True)
 # Buat direktori untuk upload foto profil
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
+SCHEMA_VERSION = 2
+
+def _run_schema_migrations():
+    """Migrasi skema idempoten untuk DB lama (create_all tidak menambah
+    kolom/index ke tabel yang sudah ada). Aman dijalankan berulang."""
+    if not app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite:///'):
+        return
+    version = db.session.execute(db.text("PRAGMA user_version")).scalar() or 0
+    if version >= SCHEMA_VERSION:
+        db.session.rollback()
+        return
+    columns = [row[1] for row in db.session.execute(db.text("PRAGMA table_info(budget)"))]
+    if columns and 'start_date' not in columns:
+        db.session.execute(db.text("ALTER TABLE budget ADD COLUMN start_date DATE"))
+    for stmt in (
+        "CREATE INDEX IF NOT EXISTS idx_trans_user_date ON \"transaction\" (user_id, date)",
+        "CREATE INDEX IF NOT EXISTS idx_trans_user_type ON \"transaction\" (user_id, type)",
+        "CREATE INDEX IF NOT EXISTS idx_trans_user_cat ON \"transaction\" (user_id, category_id)",
+        "CREATE INDEX IF NOT EXISTS idx_trans_wallet_date ON \"transaction\" (wallet_id, date)",
+        "CREATE INDEX IF NOT EXISTS idx_wallet_user ON wallet (user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_category_user ON category (user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_budget_user ON budget (user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_shared_wallet ON shared_wallet (wallet_id)",
+        "CREATE INDEX IF NOT EXISTS idx_shared_with ON shared_wallet (shared_with_id)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_shared_pair ON shared_wallet (wallet_id, shared_with_id)",
+    ):
+        try:
+            db.session.execute(db.text(stmt))
+        except Exception:
+            db.session.rollback()  # mis. data lama duplikat untuk unique index
+    db.session.execute(db.text(f"PRAGMA user_version={SCHEMA_VERSION}"))
+    db.session.commit()
+
 with app.app_context():
     db.create_all()
-
-    # Backward-compatible schema update for existing DBs (safe, no destructive migration)
-    if app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite:///'):
-        columns = [row[1] for row in db.session.execute(db.text("PRAGMA table_info(budget)"))]
-        if 'start_date' not in columns:
-            db.session.execute(db.text("ALTER TABLE budget ADD COLUMN start_date DATE"))
-            db.session.commit()
+    _run_schema_migrations()
 
 
 def _get_budget_period(budget):
@@ -336,17 +370,21 @@ def register():
             flash('Terlalu banyak percobaan, coba lagi beberapa menit lagi')
             return redirect(url_for('register'))
         if len(username) < 3 or len(username) > 50:
+            record_auth_failure(username)
             flash('Username harus 3-50 karakter')
             return redirect(url_for('register'))
         if len(password) < 8:
+            record_auth_failure(username)
             flash('Password minimal 8 karakter')
             return redirect(url_for('register'))
         if password != confirm:
+            record_auth_failure(username)
             flash('Konfirmasi password tidak cocok')
             return redirect(url_for('register'))
         # Cek apakah username sudah ada
         existing_user = User.query.filter_by(username=username).first()
         if existing_user:
+            record_auth_failure(username)
             flash(translate('Username sudah digunakan'))
             return redirect(url_for('register'))
         user = User(username=username)
@@ -367,6 +405,8 @@ def register():
             Category(name='Biaya Transfer', type='expense', user_id=user.id),
         ]
         db.session.add_all(default_categories)
+        # Dompet bawaan agar pengguna baru bisa langsung mencatat transaksi
+        db.session.add(Wallet(name='Dompet Utama', type='cash', balance=0, user_id=user.id))
         db.session.commit()
         flash(translate('Registrasi berhasil, silakan login'))
         return redirect(url_for('login'))
@@ -408,11 +448,64 @@ def assetlinks():
         mimetype='application/json'
     )
 
+_STATIC_GZIP_CACHE = {}
+
 @app.after_request
 def configure_service_worker(response):
     if request.path == '/static/js/sw.js':
         response.headers['Service-Worker-Allowed'] = '/'
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    elif request.path.startswith('/static/') and not request.path.startswith('/static/uploads/'):
+        response.headers['Cache-Control'] = 'public, max-age=86400'
+    # File statis CSS/JS: kompres manual (send_file memakai direct_passthrough)
+    if (response.status_code == 200 and request.path.startswith('/static/')
+            and request.path.endswith(('.css', '.js'))
+            and 'gzip' in request.headers.get('Accept-Encoding', '')):
+        import gzip as _gzip
+        fpath = os.path.join(app.root_path, request.path.lstrip('/'))
+        try:
+            mtime = os.path.getmtime(fpath)
+            cached = _STATIC_GZIP_CACHE.get(request.path)
+            if not cached or cached[0] != mtime:
+                with open(fpath, 'rb') as fh:
+                    cached = (mtime, _gzip.compress(fh.read(), compresslevel=6))
+                _STATIC_GZIP_CACHE[request.path] = cached
+            response.direct_passthrough = False
+            response.set_data(cached[1])
+            response.headers['Content-Encoding'] = 'gzip'
+            response.headers['Content-Length'] = str(len(cached[1]))
+            response.headers['Vary'] = 'Accept-Encoding'
+        except OSError:
+            pass
+    # Kompresi gzip untuk HTML/CSS/JS/JSON (penting lewat Funnel)
+    if (response.status_code == 200 and not response.direct_passthrough
+            and 'gzip' in request.headers.get('Accept-Encoding', '')
+            and response.mimetype in ('text/html', 'text/css', 'application/javascript',
+                                      'text/javascript', 'application/json')
+            and 'Content-Encoding' not in response.headers):
+        data = response.get_data()
+        if len(data) > 1024:
+            import gzip as _gzip
+            compressed = _gzip.compress(data, compresslevel=6)
+            if len(compressed) < len(data):
+                response.set_data(compressed)
+                response.headers['Content-Encoding'] = 'gzip'
+                response.headers['Content-Length'] = str(len(compressed))
+                response.headers['Vary'] = 'Accept-Encoding, Cookie'
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    response.headers.setdefault('Referrer-Policy', 'same-origin')
+    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    response.headers.setdefault('Content-Security-Policy', (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+        "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
+        "img-src 'self' data: blob:; connect-src 'self'; "
+        "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+    ))
+    if _cookie_secure:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
     return response
 
 @app.route('/')
@@ -461,7 +554,19 @@ def dashboard():
         elif len(recent_transactions) >= 5 and total_expense > (total_income * 0.7):
             smart_insight = "Pengeluaran harian cukup tinggi"
 
-    return render_template('index.html', 
+    hour_wib = normalize_wib_storage(now_wib()).hour
+    if hour_wib < 11:
+        greeting = 'Selamat pagi'
+    elif hour_wib < 15:
+        greeting = 'Selamat siang'
+    elif hour_wib < 19:
+        greeting = 'Selamat sore'
+    else:
+        greeting = 'Selamat malam'
+
+    return render_template('index.html',
+                           greeting=greeting,
+                           month_delta=total_income - total_expense,
                            total_balance=dashboard_data['total_balance'],
                            income=dashboard_data['chart_income'],
                            expense=dashboard_data['chart_expense'],
@@ -484,8 +589,11 @@ def categories():
 @app.route('/category/add', methods=['POST'])
 @login_required
 def add_category():
-    name = request.form['name']
-    type_ = request.form['type']
+    name = (request.form.get('name') or '').strip()
+    type_ = request.form.get('type')
+    if not name or len(name) > 100 or type_ not in ('income', 'expense'):
+        flash('Nama kategori harus 1-100 karakter dan tipe harus Pemasukan/Pengeluaran', 'danger')
+        return redirect(url_for('categories'))
     cat = Category(name=name, type=type_, user_id=current_user.id)
     db.session.add(cat)
     db.session.commit()
@@ -499,8 +607,17 @@ def edit_category(id):
     if cat.user_id != current_user.id:
         flash(translate('Anda tidak memiliki akses'))
         return redirect(url_for('categories'))
-    cat.name = request.form['name']
-    cat.type = request.form['type']
+    name = (request.form.get('name') or '').strip()
+    type_ = request.form.get('type')
+    if not name or len(name) > 100 or type_ not in ('income', 'expense'):
+        flash('Nama kategori harus 1-100 karakter dan tipe harus Pemasukan/Pengeluaran', 'danger')
+        return redirect(url_for('categories'))
+    if type_ != cat.type and (Transaction.query.filter_by(category_id=cat.id).count()
+                               or Budget.query.filter_by(category_id=cat.id).count()):
+        flash('Tipe kategori yang sudah dipakai tidak dapat diubah', 'danger')
+        return redirect(url_for('categories'))
+    cat.name = name
+    cat.type = type_
     db.session.commit()
     flash(translate('Kategori diperbarui'))
     return redirect(url_for('categories'))
@@ -663,6 +780,16 @@ def report_preview():
         net_total=totals['net_total'],
     )
 
+
+def _redirect_back(default_endpoint='transactions'):
+    """Kembali ke halaman asal (same-host) setelah aksi, agar konteks tidak hilang."""
+    from urllib.parse import urlparse
+    referrer = request.referrer or ''
+    parsed = urlparse(referrer)
+    if parsed.netloc == request.host and parsed.path not in ('', '/login', '/register'):
+        return redirect(parsed.path + (('?' + parsed.query) if parsed.query else ''))
+    return redirect(url_for(default_endpoint))
+
 @app.route('/transaction/add', methods=['POST'])
 @login_required
 def add_transaction():
@@ -670,7 +797,7 @@ def add_transaction():
         amount = parse_positive_amount(request.form.get('amount'))
     except ValueError as exc:
         flash(str(exc), 'danger')
-        return redirect(url_for('transactions'))
+        return _redirect_back()
 
     desc = request.form['description']
     ttype = request.form['type']
@@ -681,7 +808,7 @@ def add_transaction():
         trans_date = parse_transaction_datetime(request.form.get('date'))
     except (TypeError, ValueError) as exc:
         flash(str(exc), 'danger')
-        return redirect(url_for('transactions'))
+        return _redirect_back()
 
     try:
         create_transaction(
@@ -698,7 +825,7 @@ def add_transaction():
     except Exception as exc:
         logger.error('Transaction create error', exc_info=True)
         flash(str(exc), 'danger')
-    return redirect(url_for('transactions'))
+    return _redirect_back()
 
 @app.route('/transaction/edit/<int:id>', methods=['POST'])
 @login_required
@@ -770,6 +897,9 @@ def budgets():
         )
         remaining = budget.amount - total_expense
         net = total_income - total_expense
+        today = normalize_wib_storage(now_wib()).date()
+        days_left = max((end_date - max(today, start_date)).days, 0)
+        per_day = (remaining / days_left) if days_left > 0 and remaining > 0 else 0
 
         budget_data.append({
             'budget': budget,
@@ -780,6 +910,8 @@ def budgets():
             'net': float(net),
             'start_date': start_date,
             'end_date': end_date,
+            'days_left': days_left,
+            'per_day': float(per_day),
         })
 
     return render_template('budgets.html', budget_data=budget_data, categories=categories)
@@ -1011,7 +1143,25 @@ def export_budget_pdf(budget_id):
 @app.route('/reports')
 @login_required
 def reports():
-    return render_template('reports.html')
+    now = normalize_wib_storage(now_wib())
+    start_raw = request.args.get('start_date') or now.replace(day=1).strftime('%Y-%m-%d')
+    end_raw = request.args.get('end_date') or now.strftime('%Y-%m-%d')
+    filters = {'start_date': start_raw, 'end_date': end_raw}
+    query = get_filtered_transactions(current_user.id, filters)
+    agg = query.with_entities(
+        db.func.count(Transaction.id),
+        db.func.sum(db.case((Transaction.type == 'income', Transaction.amount), else_=0)),
+        db.func.sum(db.case((Transaction.type == 'expense', Transaction.amount), else_=0)),
+    ).first()
+    totals = {'total_income': float(agg[1] or 0), 'total_expense': float(agg[2] or 0)}
+    return render_template(
+        'reports.html',
+        report_transactions=query.order_by(Transaction.date.desc()).limit(100).all(),
+        report_total=agg[0] or 0,
+        report_income=totals['total_income'],
+        report_expense=totals['total_expense'],
+        start_date=start_raw, end_date=end_raw,
+    )
 
 @app.route('/api/chart-data')
 @login_required
@@ -1020,7 +1170,7 @@ def chart_data():
     now = normalize_wib_storage(now_wib())
     data = db.session.query(Category.name, func.sum(Transaction.amount)).\
            join(Transaction).\
-           filter(Transaction.user_id == current_user.id,
+           filter(own_scope_filter(current_user.id),
                   Transaction.type == 'expense',
                   extract('month', Transaction.date) == now.month,
                   extract('year', Transaction.date) == now.year).\
@@ -1035,13 +1185,13 @@ def income_expense_data():
     
     # Get monthly income and expense totals
     income = db.session.query(func.sum(Transaction.amount)).\
-             filter(Transaction.user_id == current_user.id,
+             filter(own_scope_filter(current_user.id),
                     Transaction.type == 'income',
                     extract('month', Transaction.date) == now.month,
                     extract('year', Transaction.date) == now.year).scalar() or 0
     
     expense = db.session.query(func.sum(Transaction.amount)).\
-              filter(Transaction.user_id == current_user.id,
+              filter(own_scope_filter(current_user.id),
                      Transaction.type == 'expense',
                      extract('month', Transaction.date) == now.month,
                      extract('year', Transaction.date) == now.year).scalar() or 0
@@ -1085,51 +1235,12 @@ def income_expense_line():
         expenses.append(float(exp))
     return jsonify({'labels': labels, 'income': incomes, 'expense': expenses})
 
-@app.route('/api/budget-realization')
-@login_required
-def budget_realization():
-    today = date.today()
-
-    budgets = Budget.query.filter_by(user_id=current_user.id).order_by(Budget.start_date.desc(), Budget.id.desc()).all()
-
-    active_budget = None
-    for b in budgets:
-        start, end = _get_budget_period(b)
-        if start <= today < end:
-            active_budget = b
-            break
-
-    if not active_budget and budgets:
-        active_budget = budgets[0]
-
-    print("ACTIVE BUDGET:", active_budget.id if active_budget else None)
-
-    labels = []
-    budget_vals = []
-    real_vals = []
-
-    if active_budget:
-        start_date, end_date = _get_budget_period(active_budget)
-        transactions = Transaction.query.filter(
-            Transaction.user_id == current_user.id,
-            Transaction.category_id == active_budget.category_id,
-            Transaction.date >= start_date,
-            Transaction.date < end_date,
-        ).all()
-
-        total_expense = sum(t.amount for t in transactions if t.type == 'expense')
-        labels.append(active_budget.category.name)
-        budget_vals.append(float(active_budget.amount))
-        real_vals.append(float(total_expense))
-
-    return jsonify({'labels': labels, 'budget': budget_vals, 'real': real_vals})
-
 @app.route('/api/cashflow-data')
 @login_required
 def cashflow_data():
     now = normalize_wib_storage(now_wib())
     start = now - timedelta(days=30)
-    transactions = Transaction.query.filter(Transaction.user_id == current_user.id,
+    transactions = Transaction.query.filter(own_scope_filter(current_user.id),
                                          Transaction.date >= start).order_by(Transaction.date).all()
     labels = []
     balances = []
@@ -1610,137 +1721,278 @@ def change_password():
 @app.route('/backup')
 @login_required
 def backup():
-    # Backup data ke CSV
-    import csv
-    from io import StringIO
-    
-    output = StringIO()
-    writer = csv.writer(output)
-    
-    # Header untuk transactions
-    writer.writerow(['Date', 'Amount', 'Description', 'Type', 'Category', 'Wallet'])
-    
-    transactions = Transaction.query.filter_by(user_id=current_user.id).all()
-    for t in transactions:
-        category = Category.query.get(t.category_id)
-        wallet = Wallet.query.get(t.wallet_id)
-        writer.writerow([
-            to_wib(t.date).strftime('%Y-%m-%d %H:%M:%S'),
-            t.amount,
-            safe_spreadsheet_cell(t.description),
-            t.type,
-            safe_spreadsheet_cell(category.name if category else ''),
-            safe_spreadsheet_cell(wallet.name if wallet else '')
-        ])
-    
-    output.seek(0)
+    """Backup JSON lengkap: dompet (termasuk kosong + saldo awal), kategori,
+    anggaran, dan semua transaksi yang terlihat (termasuk dompet bersama)."""
+    import json as _json
+
+    wallets = Wallet.query.filter_by(user_id=current_user.id).order_by(Wallet.id).all()
+    categories = Category.query.filter_by(user_id=current_user.id).order_by(Category.id).all()
+    budgets = Budget.query.filter_by(user_id=current_user.id).order_by(Budget.id).all()
+    transactions = visible_transactions_query(current_user.id).order_by(Transaction.date, Transaction.id).all()
+
+    wallet_names = {w.id: w.name for w in Wallet.query.all()}
+    category_map = {c.id: c for c in Category.query.all()}
+    user_names = {u.id: u.username for u in User.query.all()}
+
+    # Saldo awal = saldo sekarang - efek bersih semua transaksi di dompet itu,
+    # agar restore (saldo awal + transaksi) menghasilkan saldo yang sama.
+    net_by_wallet = {}
+    for t in Transaction.query.filter(Transaction.wallet_id.in_([w.id for w in wallets] or [-1])).all():
+        net_by_wallet[t.wallet_id] = net_by_wallet.get(t.wallet_id, 0.0) + (
+            t.amount if t.type == 'income' else -t.amount)
+
+    payload = {
+        'app': 'finance-app',
+        'version': 2,
+        'exported_at': normalize_wib_storage(now_wib()).strftime('%Y-%m-%d %H:%M:%S'),
+        'wallets': [{
+            'name': w.name, 'type': w.type or 'cash',
+            'opening_balance': round((w.balance or 0) - net_by_wallet.get(w.id, 0.0), 2),
+            'balance': w.balance or 0,
+        } for w in wallets],
+        'categories': [{'name': c.name, 'type': c.type} for c in categories],
+        'budgets': [{
+            'category': category_map[b.category_id].name if b.category_id in category_map else '',
+            'category_type': category_map[b.category_id].type if b.category_id in category_map else 'expense',
+            'amount': b.amount,
+            'start_date': b.start_date.isoformat() if b.start_date else None,
+        } for b in budgets],
+        'transactions': [{
+            'date': to_wib(t.date).strftime('%Y-%m-%d %H:%M:%S'),
+            'amount': t.amount,
+            'description': t.description or '',
+            'type': t.type,
+            'category': category_map[t.category_id].name if t.category_id in category_map else '',
+            'wallet': wallet_names.get(t.wallet_id, ''),
+            'added_by': user_names.get(t.user_id, ''),
+        } for t in transactions],
+    }
     return send_file(
-        BytesIO(output.getvalue().encode('utf-8')),
-        mimetype='text/csv',
+        BytesIO(_json.dumps(payload, ensure_ascii=False, indent=1).encode('utf-8')),
+        mimetype='application/json',
         as_attachment=True,
-        download_name='finance_backup.csv'
+        download_name='finance_backup.json',
     )
+
+
+def _tx_fingerprint(date, amount, description, type_, category_name, wallet_name):
+    return (date.strftime('%Y-%m-%d %H:%M:%S'), round(float(amount), 2),
+            (description or '').strip(), type_,
+            (category_name or '').strip().lower(), (wallet_name or '').strip().lower())
+
+
+def _existing_fingerprints(user_id):
+    from collections import Counter
+    counts = Counter()
+    for t in visible_transactions_query(user_id).all():
+        counts[_tx_fingerprint(
+            to_wib(t.date), t.amount, t.description, t.type,
+            t.category.name if t.category else '',
+            t.wallet.name if t.wallet else '')] += 1
+    return counts
+
+
+def _import_transactions(rows, wallet_meta=None, category_meta=None, budget_rows=None):
+    """Impor transaksi anti-duplikat dengan cek saldo. rows: list dict.
+    Mengembalikan (imported, skipped_duplicate, errors)."""
+    from collections import Counter
+
+    errors = []
+    fingerprints = _existing_fingerprints(current_user.id)
+
+    wallets_by_name = {w.name.lower(): w for w in Wallet.query.filter_by(user_id=current_user.id).all()}
+    for meta in (wallet_meta or []):
+        name = str(meta.get('name') or '').strip()[:100]
+        if not name:
+            continue
+        if name.lower() in wallets_by_name:
+            # Restore ke dompet bawaan yang masih kosong: terapkan saldo awal
+            existing = wallets_by_name[name.lower()]
+            if not Transaction.query.filter_by(wallet_id=existing.id).first():
+                try:
+                    existing.balance = (existing.balance or 0) + float(meta.get('opening_balance') or 0)
+                except (TypeError, ValueError):
+                    pass
+            continue
+        wtype = meta.get('type') if meta.get('type') in ('cash', 'digital') else 'cash'
+        try:
+            opening = parse_positive_amount(meta.get('opening_balance', 0), 'Saldo awal', allow_zero=True) \
+                if float(meta.get('opening_balance') or 0) >= 0 else float(meta.get('opening_balance'))
+        except (TypeError, ValueError):
+            opening = 0.0
+        wallet = Wallet(name=name, type=wtype, balance=opening, user_id=current_user.id)
+        db.session.add(wallet)
+        db.session.flush()
+        wallets_by_name[name.lower()] = wallet
+
+    categories_by_key = {(c.name.lower(), c.type): c
+                         for c in Category.query.filter_by(user_id=current_user.id).all()}
+    for meta in (category_meta or []):
+        name = str(meta.get('name') or '').strip()[:100]
+        ctype = meta.get('type')
+        if not name or ctype not in ('income', 'expense'):
+            continue
+        if (name.lower(), ctype) not in categories_by_key:
+            cat = Category(name=name, type=ctype, user_id=current_user.id)
+            db.session.add(cat)
+            db.session.flush()
+            categories_by_key[(name.lower(), ctype)] = cat
+
+    def get_category(name, type_):
+        key = (name.lower(), type_)
+        if key not in categories_by_key:
+            cat = Category(name=name, type=type_, user_id=current_user.id)
+            db.session.add(cat)
+            db.session.flush()
+            categories_by_key[key] = cat
+        return categories_by_key[key]
+
+    def get_wallet(name):
+        key = name.lower()
+        if key not in wallets_by_name:
+            wallet = Wallet(name=name, type='cash', balance=0.0, user_id=current_user.id)
+            db.session.add(wallet)
+            db.session.flush()
+            wallets_by_name[key] = wallet
+        return wallets_by_name[key]
+
+    imported = skipped = 0
+    # Urut kronologis agar cek saldo adil (pemasukan sebelum pengeluaran)
+    rows = sorted(rows, key=lambda r: r['_date'])
+    for row in rows:
+        fp = _tx_fingerprint(row['_date'], row['amount'], row['description'],
+                             row['type'], row['category'], row['wallet'])
+        if fingerprints.get(fp, 0) > 0:
+            fingerprints[fp] -= 1
+            skipped += 1
+            continue
+        wallet = get_wallet(row['wallet'])
+        if row['type'] == 'expense' and wallet.balance < row['amount']:
+            errors.append(f"Saldo dompet {row['wallet']} tidak cukup untuk "
+                          f"{row['description'] or 'transaksi'} Rp{row['amount']:,.0f}".replace(',', '.'))
+            continue
+        category = get_category(row['category'], row['type'])
+        db.session.add(Transaction(
+            amount=row['amount'], description=row['description'],
+            date=normalize_wib_storage(row['_date']), type=row['type'],
+            category_id=category.id, wallet_id=wallet.id, user_id=current_user.id))
+        wallet.balance += row['amount'] if row['type'] == 'income' else -row['amount']
+        imported += 1
+
+    for brow in (budget_rows or []):
+        try:
+            cat = get_category(str(brow.get('category') or '').strip()[:100],
+                               brow.get('category_type') if brow.get('category_type') in ('income', 'expense') else 'expense')
+            amount = parse_positive_amount(brow.get('amount'))
+            start = datetime.strptime(str(brow.get('start_date')), '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            continue
+        exists = Budget.query.filter_by(user_id=current_user.id, category_id=cat.id,
+                                        start_date=start, amount=amount).first()
+        if not exists:
+            db.session.add(Budget(user_id=current_user.id, category_id=cat.id, amount=amount,
+                                  start_date=start, month=start.month, year=start.year))
+    db.session.commit()
+    return imported, skipped, errors
+
 
 @app.route('/import_data', methods=['GET', 'POST'])
 @login_required
 def import_data():
     if request.method == 'POST':
-        if 'file' not in request.files:
+        file = request.files.get('file')
+        if not file or file.filename == '':
             flash('Tidak ada file yang dipilih')
             return redirect(request.url)
-        
-        file = request.files['file']
-        if file.filename == '':
-            flash('Tidak ada file yang dipilih')
+        filename = file.filename.lower()
+        rows, wallet_meta, category_meta, budget_rows, parse_errors = [], [], [], [], []
+
+        try:
+            raw = file.read()
+            if len(raw) > 16 * 1024 * 1024:
+                flash('File terlalu besar (maks 16 MB)', 'danger')
+                return redirect(request.url)
+            text = raw.decode('utf-8-sig')
+        except UnicodeDecodeError:
+            flash('File tidak bisa dibaca (encoding harus UTF-8)', 'danger')
             return redirect(request.url)
-        
-        if file and file.filename.endswith('.csv'):
-            import csv
-            from io import TextIOWrapper
-            
-            stream = TextIOWrapper(file.stream, encoding='utf-8')
-            csv_reader = csv.reader(stream)
-            
-            # Skip header
-            next(csv_reader, None)
-            
-            imported_count = 0
-            errors = []
-            
-            for row_num, row in enumerate(csv_reader, start=2):
+
+        if filename.endswith('.json'):
+            import json as _json
+            try:
+                payload = _json.loads(text)
+            except ValueError:
+                flash('File JSON tidak valid', 'danger')
+                return redirect(request.url)
+            wallet_meta = payload.get('wallets') or []
+            category_meta = payload.get('categories') or []
+            budget_rows = payload.get('budgets') or []
+            raw_rows = payload.get('transactions') or []
+            if len(raw_rows) > 20000:
+                flash('Terlalu banyak baris (maks 20.000)', 'danger')
+                return redirect(request.url)
+            for i, r in enumerate(raw_rows, start=1):
                 try:
-                    if len(row) != 6:
-                        errors.append(f'Baris {row_num}: Format tidak valid')
+                    rows.append({
+                        '_date': datetime.strptime(str(r['date']), '%Y-%m-%d %H:%M:%S'),
+                        'amount': parse_positive_amount(r['amount']),
+                        'description': str(r.get('description') or '')[:200],
+                        'type': r['type'] if r.get('type') in ('income', 'expense') else (_ for _ in ()).throw(ValueError()),
+                        'category': str(r.get('category') or 'Lainnya').strip()[:100] or 'Lainnya',
+                        'wallet': str(r.get('wallet') or 'Dompet Utama').strip()[:100] or 'Dompet Utama',
+                    })
+                except (KeyError, TypeError, ValueError):
+                    parse_errors.append(f'Baris {i}: format tidak valid')
+        elif filename.endswith('.csv'):
+            import csv
+            from io import StringIO
+            reader = list(csv.reader(StringIO(text)))
+            if len(reader) > 20001:
+                flash('Terlalu banyak baris (maks 20.000)', 'danger')
+                return redirect(request.url)
+            for i, row in enumerate(reader, start=1):
+                if not row or all(not c.strip() for c in row):
+                    continue
+                # Lewati header hanya bila baris pertama bukan data tanggal
+                try:
+                    date = datetime.strptime(row[0].strip(), '%Y-%m-%d %H:%M:%S')
+                except (ValueError, IndexError):
+                    if i == 1:
                         continue
-                    
-                    date_str, amount_str, description, type_, category_name, wallet_name = row
-                    
-                    # Parse date
-                    try:
-                        date = normalize_wib_storage(datetime.strptime(date_str, '%Y-%m-%d %H:%M:%S'))
-                    except ValueError:
-                        errors.append(f'Baris {row_num}: Format tanggal tidak valid')
-                        continue
-                    
-                    # Parse amount
-                    try:
-                        amount = parse_positive_amount(amount_str)
-                    except ValueError:
-                        errors.append(f'Baris {row_num}: Jumlah tidak valid')
-                        continue
-                    
-                    # Validate type
-                    if type_ not in ['income', 'expense']:
-                        errors.append(f'Baris {row_num}: Tipe harus income atau expense')
-                        continue
-                    
-                    # Get or create category
-                    category = Category.query.filter_by(user_id=current_user.id, name=category_name, type=type_).first()
-                    if not category:
-                        category = Category(name=category_name, type=type_, user_id=current_user.id)
-                        db.session.add(category)
-                        db.session.flush()
-                    
-                    # Get or create wallet
-                    wallet = Wallet.query.filter_by(user_id=current_user.id, name=wallet_name).first()
-                    if not wallet:
-                        wallet = Wallet(name=wallet_name, type='cash', balance=0.0, user_id=current_user.id)
-                        db.session.add(wallet)
-                        db.session.flush()
-                    
-                    # Create transaction
-                    transaction = Transaction(
-                        amount=amount,
-                        description=description,
-                        date=date,
-                        type=type_,
-                        category_id=category.id,
-                        wallet_id=wallet.id,
-                        user_id=current_user.id
-                    )
-                    db.session.add(transaction)
-                    
-                    # Update wallet balance
-                    if type_ == 'income':
-                        wallet.balance += amount
-                    else:
-                        wallet.balance -= amount
-                    
-                    imported_count += 1
-                    
-                except Exception as e:
-                    errors.append(f'Baris {row_num}: Error - {str(e)}')
-            
-            db.session.commit()
-            
-            if imported_count > 0:
-                flash(f'Berhasil mengimpor {imported_count} transaksi')
-            if errors:
-                flash(f'Error pada {len(errors)} baris: ' + '; '.join(errors[:5]))  # Show first 5 errors
-            
-            return redirect(url_for('profile'))
+                    parse_errors.append(f'Baris {i}: format tanggal tidak valid')
+                    continue
+                if len(row) != 6:
+                    parse_errors.append(f'Baris {i}: format tidak valid')
+                    continue
+                _, amount_str, description, type_, category_name, wallet_name = [c.strip() for c in row]
+                # Buang awalan anti-formula dari backup lama
+                if len(description) > 1 and description[0] == "'" and description[1] in '=+-@':
+                    description = description[1:]
+                try:
+                    amount = parse_positive_amount(amount_str)
+                    if type_ not in ('income', 'expense'):
+                        raise ValueError()
+                except ValueError:
+                    parse_errors.append(f'Baris {i}: jumlah/tipe tidak valid')
+                    continue
+                rows.append({
+                    '_date': date, 'amount': amount, 'description': description[:200],
+                    'type': type_, 'category': category_name[:100] or 'Lainnya',
+                    'wallet': wallet_name[:100] or 'Dompet Utama',
+                })
         else:
-            flash('File harus berformat CSV')
+            flash('File harus berformat JSON (backup baru) atau CSV (backup lama)', 'danger')
             return redirect(request.url)
-    
+
+        imported, skipped, errors = _import_transactions(rows, wallet_meta, category_meta, budget_rows)
+        all_errors = parse_errors + errors
+        if imported:
+            flash(f'Berhasil mengimpor {imported} transaksi')
+        if skipped:
+            flash(f'{skipped} transaksi duplikat dilewati')
+        if all_errors:
+            flash(f"{len(all_errors)} baris gagal: " + '; '.join(all_errors[:5]), 'danger')
+        if not imported and not skipped and not all_errors:
+            flash('Tidak ada data yang diimpor')
+        return redirect(url_for('profile'))
     return render_template('import_data.html')

@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeGlobalSkeletonLoading();
     initializePaginationUX();
     initializeIOSModalFix();
+    initializeAddTransactionModal();
 
     // Konfirmasi hapus dengan sweet alert style (opsional)
     const deleteLinks = document.querySelectorAll('.delete-confirm');
@@ -34,17 +35,14 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Auto hide alert setelah 3 detik
-    setTimeout(function() {
-        const alerts = document.querySelectorAll('.flash-alert[data-auto-hide="true"]');
-        alerts.forEach(alert => {
-            if (typeof bootstrap !== 'undefined') {
-                bootstrap.Alert.getOrCreateInstance(alert).close();
-            } else {
-                alert.remove();
-            }
-        });
-    }, 3000);
+    // Toast mengambang: sukses hilang 3,5 detik, error diberi waktu baca lebih lama
+    document.querySelectorAll('.flash-alert[data-auto-hide="true"]').forEach(function (alert) {
+        var delay = (alert.classList.contains('alert-danger') || alert.classList.contains('alert-error')) ? 6000 : 3500;
+        setTimeout(function () {
+            alert.classList.add('flash-hide');
+            setTimeout(function () { alert.remove(); }, 320);
+        }, delay);
+    });
 
     // Smooth scroll untuk anchor
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
@@ -168,7 +166,7 @@ function initializeTheme() {
     const setTheme = (theme) => {
         root.setAttribute('data-theme', theme);
         if (metaTheme) {
-            metaTheme.setAttribute('content', theme === 'dark' ? '#0f172a' : '#3b82f6');
+            metaTheme.setAttribute('content', theme === 'dark' ? '#0f172a' : '#0b3b5c');
         }
         themeButtons.forEach((btn) => {
             const icon = btn.querySelector('i');
@@ -270,17 +268,21 @@ function initializeLoadingUX() {
 }
 
 function initializeGlobalSkeletonLoading() {
-    window.addEventListener('load', function () {
-        setTimeout(function () {
-            document.querySelectorAll("[id^='skeleton']").forEach(function (element) {
-                element.style.display = 'none';
-            });
-
-            document.querySelectorAll("[id$='content']").forEach(function (element) {
-                element.style.display = 'block';
-            });
-        }, 300);
-    });
+    // Konten tampil begitu DOM siap; tidak menunggu CDN/font/grafik selesai
+    // dimuat dan tanpa jeda buatan, supaya halaman terasa ringan.
+    function reveal() {
+        document.querySelectorAll("[id^='skeleton']").forEach(function (element) {
+            element.style.display = 'none';
+        });
+        document.querySelectorAll("[id$='content']").forEach(function (element) {
+            element.style.display = '';
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', reveal);
+    } else {
+        reveal();
+    }
 }
 
 function initializePaginationUX() {
@@ -349,4 +351,46 @@ function initializeIOSModalFix() {
         });
         modal.addEventListener('hidden.bs.modal', unlockBodyScroll);
     });
+}
+
+/** Modal Tambah Transaksi: saring kategori per tipe, ingat dompet terakhir, fokus nominal. */
+function initializeAddTransactionModal() {
+    var modal = document.getElementById('addTransactionModal');
+    if (!modal) return;
+    var typeSelect = modal.querySelector('#type');
+    var categorySelect = modal.querySelector('#category_id');
+    var walletSelect = modal.querySelector('#wallet_id');
+    var amountInput = modal.querySelector('#amount_display');
+    var form = modal.querySelector('form');
+
+    function filterCategories() {
+        if (!typeSelect || !categorySelect) return;
+        var current = categorySelect.value;
+        var stillValid = false;
+        categorySelect.querySelectorAll('option[data-type]').forEach(function (opt) {
+            var show = opt.dataset.type === typeSelect.value;
+            opt.hidden = !show;
+            opt.disabled = !show;
+            if (show && opt.value === current) stillValid = true;
+        });
+        if (!stillValid) categorySelect.value = '';
+    }
+    if (typeSelect) typeSelect.addEventListener('change', filterCategories);
+    filterCategories();
+
+    modal.addEventListener('shown.bs.modal', function () {
+        filterCategories();
+        if (walletSelect && !walletSelect.value) {
+            var last = localStorage.getItem('finance-last-wallet');
+            if (last && walletSelect.querySelector('option[value="' + last + '"]')) {
+                walletSelect.value = last;
+            }
+        }
+        if (amountInput) amountInput.focus();
+    });
+    if (form && walletSelect) {
+        form.addEventListener('submit', function () {
+            if (walletSelect.value) localStorage.setItem('finance-last-wallet', walletSelect.value);
+        });
+    }
 }
