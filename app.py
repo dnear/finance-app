@@ -153,10 +153,14 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
         return
 
     cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON;")
-    cursor.execute("PRAGMA journal_mode=WAL;")
-    cursor.execute("PRAGMA synchronous=FULL")
     cursor.execute("PRAGMA busy_timeout=5000")
+    cursor.execute("PRAGMA foreign_keys=ON;")
+    # journal_mode hanya diubah bila belum WAL: mengubahnya di setiap koneksi
+    # baru berebut kunci eksklusif dan bisa membuat worker macet saat boot.
+    mode = cursor.execute("PRAGMA journal_mode").fetchone()
+    if not mode or str(mode[0]).lower() != 'wal':
+        cursor.execute("PRAGMA journal_mode=WAL;")
+    cursor.execute("PRAGMA synchronous=FULL")
     cursor.execute("PRAGMA cache_size=10000")
     cursor.execute("PRAGMA temp_store=MEMORY")
     cursor.close()
@@ -314,6 +318,10 @@ def _run_schema_migrations():
     """Migrasi skema idempoten untuk DB lama (create_all tidak menambah
     kolom/index ke tabel yang sudah ada). Aman dijalankan berulang."""
     if not app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite:///'):
+        return
+    version = db.session.execute(db.text("PRAGMA user_version")).scalar() or 0
+    if version >= SCHEMA_VERSION:
+        db.session.rollback()
         return
     columns = [row[1] for row in db.session.execute(db.text("PRAGMA table_info(budget)"))]
     if columns and 'start_date' not in columns:
