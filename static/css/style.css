@@ -1997,3 +1997,17 @@ button.wallet-action-danger { width: auto; min-width: 38px; padding: 0 12px; fon
     opacity: 0;
     transform: translateY(-12px) scale(0.98);
 }
+
+/* Mobile: toast melayang di bawah, di atas tab bar & tombol +, jauh dari notch */
+@media (max-width: 991.98px) {
+    .flash-stack {
+        top: auto;
+        bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 84px);
+    }
+    .flash-alert { animation-name: flash-slide-up; }
+    .flash-alert.flash-hide { transform: translateY(12px) scale(0.98); }
+}
+@keyframes flash-slide-up {
+    from { opacity: 0; transform: translateY(18px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
