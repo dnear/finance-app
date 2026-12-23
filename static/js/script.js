@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeGlobalSkeletonLoading();
     initializePaginationUX();
     initializeIOSModalFix();
+    initializeAddTransactionModal();
 
     // Konfirmasi hapus dengan sweet alert style (opsional)
     const deleteLinks = document.querySelectorAll('.delete-confirm');
@@ -168,7 +169,7 @@ function initializeTheme() {
     const setTheme = (theme) => {
         root.setAttribute('data-theme', theme);
         if (metaTheme) {
-            metaTheme.setAttribute('content', theme === 'dark' ? '#0f172a' : '#3b82f6');
+            metaTheme.setAttribute('content', theme === 'dark' ? '#0f172a' : '#0b3b5c');
         }
         themeButtons.forEach((btn) => {
             const icon = btn.querySelector('i');
@@ -349,4 +350,46 @@ function initializeIOSModalFix() {
         });
         modal.addEventListener('hidden.bs.modal', unlockBodyScroll);
     });
+}
+
+/** Modal Tambah Transaksi: saring kategori per tipe, ingat dompet terakhir, fokus nominal. */
+function initializeAddTransactionModal() {
+    var modal = document.getElementById('addTransactionModal');
+    if (!modal) return;
+    var typeSelect = modal.querySelector('#type');
+    var categorySelect = modal.querySelector('#category_id');
+    var walletSelect = modal.querySelector('#wallet_id');
+    var amountInput = modal.querySelector('#amount_display');
+    var form = modal.querySelector('form');
+
+    function filterCategories() {
+        if (!typeSelect || !categorySelect) return;
+        var current = categorySelect.value;
+        var stillValid = false;
+        categorySelect.querySelectorAll('option[data-type]').forEach(function (opt) {
+            var show = opt.dataset.type === typeSelect.value;
+            opt.hidden = !show;
+            opt.disabled = !show;
+            if (show && opt.value === current) stillValid = true;
+        });
+        if (!stillValid) categorySelect.value = '';
+    }
+    if (typeSelect) typeSelect.addEventListener('change', filterCategories);
+    filterCategories();
+
+    modal.addEventListener('shown.bs.modal', function () {
+        filterCategories();
+        if (walletSelect && !walletSelect.value) {
+            var last = localStorage.getItem('finance-last-wallet');
+            if (last && walletSelect.querySelector('option[value="' + last + '"]')) {
+                walletSelect.value = last;
+            }
+        }
+        if (amountInput) amountInput.focus();
+    });
+    if (form && walletSelect) {
+        form.addEventListener('submit', function () {
+            if (walletSelect.value) localStorage.setItem('finance-last-wallet', walletSelect.value);
+        });
+    }
 }

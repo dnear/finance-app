@@ -17,22 +17,48 @@ def normalize_wib_storage(dt):
 
 
 def parse_positive_amount(raw_value, field_name='Nominal', allow_zero=False):
-    if raw_value is None or str(raw_value).strip() == '':
+    """Parse nominal dengan format Indonesia: titik ribuan, koma desimal.
+
+    Menolak inf/nan, notasi ilmiah, dan nominal di luar batas wajar agar
+    satu input tidak bisa merusak saldo.
+    """
+    import math
+    import re
+
+    if raw_value is None or isinstance(raw_value, bool):
         raise ValueError(f'{field_name} tidak valid')
 
-    normalized = str(raw_value).strip().replace(',', '')
+    if isinstance(raw_value, (int, float)):
+        amount = float(raw_value)
+    else:
+        text = str(raw_value).strip()
+        text = re.sub(r'^(?i:rp)\s*', '', text).replace(' ', '')
+        if not text:
+            raise ValueError(f'{field_name} tidak valid')
+        if '.' in text and ',' in text:
+            # 1.500.000,50 -> 1500000.50
+            text = text.replace('.', '').replace(',', '.')
+        elif ',' in text:
+            if re.fullmatch(r'\d{1,3}(,\d{3})+', text):
+                text = text.replace(',', '')  # ribuan gaya US dari CSV
+            else:
+                text = text.replace(',', '.')  # 1500,50 -> 1500.50
+        elif re.fullmatch(r'\d{1,3}(\.\d{3})+', text):
+            text = text.replace('.', '')  # 1.500 / 1.500.000
+        if not re.fullmatch(r'\d+(\.\d+)?', text):
+            raise ValueError(f'{field_name} tidak valid')
+        try:
+            amount = float(Decimal(text))
+        except (InvalidOperation, ValueError):
+            raise ValueError(f'{field_name} tidak valid')
 
-    try:
-        amount = float(Decimal(normalized))
-    except (InvalidOperation, ValueError):
+    if not math.isfinite(amount) or amount > 999_999_999_999_999:
         raise ValueError(f'{field_name} tidak valid')
-
     if allow_zero:
         if amount < 0:
             raise ValueError(f'{field_name} tidak valid')
     elif amount <= 0:
         raise ValueError(f'{field_name} tidak valid')
-
     return amount
 
 
@@ -123,6 +149,8 @@ def calculate_transaction_totals(transactions):
 
 def validate_category(user_id, category_id, transaction_type):
     """Kategori harus milik user dan tipenya sesuai tipe transaksi."""
+    if transaction_type not in ('income', 'expense'):
+        raise ValueError('Tipe transaksi tidak valid')
     category = Category.query.get(category_id)
     if not category or category.user_id != user_id:
         raise ValueError('Kategori tidak valid')
@@ -186,6 +214,10 @@ def update_transaction(transaction, user_id, wallet_id, amount, category_id, des
         new_wallet = get_wallet_for_transaction(user_id, wallet_id, require_add_permission=True)
         apply_transaction_effect(new_wallet, amount, transaction_type)
 
+        for affected in {old_wallet.id: old_wallet, new_wallet.id: new_wallet}.values():
+            if affected.balance < 0:
+                raise ValueError('Saldo dompet akan menjadi negatif, perubahan dibatalkan')
+
         # 3) Simpan data transaksi terbaru.
         old_tx.amount = amount
         old_tx.description = description
@@ -210,6 +242,8 @@ def delete_transaction(transaction, user_id):
     try:
         wallet = Wallet.query.get(transaction.wallet_id)
         revert_transaction_effect(wallet, transaction.amount, transaction.type)
+        if wallet.balance < 0:
+            raise ValueError('Saldo dompet akan menjadi negatif, transaksi tidak dapat dihapus')
         db.session.delete(transaction)
         db.session.commit()
     except Exception:

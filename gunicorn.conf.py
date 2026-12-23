@@ -7,4 +7,4 @@ timeout = 60
 keepalive = 5
 max_requests = 500
 max_requests_jitter = 50
-preload_app = True
+preload_app = False  # hindari koneksi SQLite warisan antar worker

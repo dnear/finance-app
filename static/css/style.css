@@ -1531,8 +1531,8 @@ small {
     --shadow-soft: 0 10px 30px rgba(15, 23, 42, 0.08);
     --shadow-lift: 0 16px 40px rgba(37, 99, 235, 0.22);
     --gradient-primary: linear-gradient(135deg, #0a1c38 0%, #0d3b5c 55%, #0f766e 100%);
-    --gradient-success: linear-gradient(135deg, #059669, #10b981);
-    --gradient-warning: linear-gradient(135deg, #d97706, #f59e0b);
+    --gradient-success: linear-gradient(135deg, #047857, #059669);
+    --gradient-warning: linear-gradient(135deg, #b45309, #d97706);
     --gradient-info: linear-gradient(135deg, #0284c7, #06b6d4);
 }
 [data-theme="dark"] {
@@ -1963,3 +1963,7 @@ button.wallet-action-danger { width: auto; min-width: 38px; padding: 0 12px; fon
     .pagination-container .btn-nav-label { display: none; }
     .pagination-container .dots { min-width: 20px; }
 }
+
+/* Kontras tombol berwarna (WCAG): kuning/cyan digelapkan agar teks putih terbaca */
+.btn-warning { background: var(--gradient-warning); border: 0; }
+.btn-info { background: linear-gradient(135deg, #155e75, #0e7490); border: 0; }

@@ -57,7 +57,17 @@ def revert_transaction_effect(wallet, amount, transaction_type):
     return wallet
 
 
+def _validate_wallet_fields(name, wallet_type):
+    name = (name or '').strip()
+    if not name or len(name) > 100:
+        raise ValueError('Nama dompet harus 1-100 karakter')
+    if wallet_type not in ('cash', 'digital'):
+        raise ValueError('Tipe dompet tidak valid')
+    return name
+
+
 def create_wallet(user_id, name, wallet_type, balance):
+    name = _validate_wallet_fields(name, wallet_type)
     wallet = Wallet(name=name, type=wallet_type, balance=balance, user_id=user_id)
     db.session.add(wallet)
     db.session.commit()
@@ -66,6 +76,7 @@ def create_wallet(user_id, name, wallet_type, balance):
 
 def update_wallet(wallet, user_id, name, wallet_type, balance):
     validate_wallet_ownership(wallet, user_id)
+    name = _validate_wallet_fields(name, wallet_type)
     wallet.name = name
     wallet.type = wallet_type
     wallet.balance = balance

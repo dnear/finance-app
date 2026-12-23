@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#3b82f6" id="theme-color-meta">
+    <meta name="theme-color" content="#0b3b5c" id="theme-color-meta">
     
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
     <style>
         :root {
-            --bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --bg: linear-gradient(135deg, #0a1c38 0%, #0d3b5c 55%, #0f766e 100%);
             --card-bg: #ffffff;
             --text: #1e293b;
         }
@@ -82,6 +82,8 @@
         [data-theme="dark"] p {
             color: #e2e8f0;
         }
+            .btn-primary { background: linear-gradient(135deg,#0a1c38,#0d3b5c 55%,#0f766e); border: 0; }
+        .btn-primary:hover, .btn-primary:focus { filter: brightness(1.1); background: linear-gradient(135deg,#0a1c38,#0d3b5c 55%,#0f766e); }
     </style>
     <script>
         (function () {
@@ -98,8 +100,8 @@
         <div class="row justify-content-center">
             <div class="col-md-5">
                 <div class="card">
-                    <div class="card-header bg-primary text-white text-center py-3">
-                        <h4 class="mb-0">Finance App</h4>
+                    <div class="card-header text-white text-center py-3" style="background:linear-gradient(135deg,#0a1c38,#0d3b5c 55%,#0f766e);border:0;border-radius:15px 15px 0 0">
+                        <h4 class="mb-0"><img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" width="30" height="30" style="border-radius:8px;vertical-align:-6px;margin-right:8px">Finance App</h4>
                     </div>
                     <div class="card-body p-4">
                         <h5 class="text-center mb-4">{{ tr('Login') }}</h5>
@@ -142,7 +144,7 @@
             const metaTheme = document.getElementById('theme-color-meta');
             function applyTheme(theme) {
                 root.setAttribute('data-theme', theme);
-                if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#0f172a' : '#3b82f6');
+                if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#0f172a' : '#0b3b5c');
                 if (btn) btn.innerHTML = theme === 'dark' ? '<i class="bi bi-sun-fill"></i>' : '<i class="bi bi-moon-stars-fill"></i>';
             }
             applyTheme(root.getAttribute('data-theme'));

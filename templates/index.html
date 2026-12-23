@@ -536,6 +536,7 @@
             if (type) {
                 type.value = el.dataset.txType;
                 type.dispatchEvent(new Event('change', { bubbles: true }));
+                type.dispatchEvent(new Event('change', { bubbles: true }));
             }
         });
     });

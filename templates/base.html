@@ -2,7 +2,7 @@
 <html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a" id="theme-color-meta">
     <script>
         (function () {
@@ -193,10 +193,6 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label for="date" class="form-label fw-semibold">{{ tr('Tanggal & Waktu') }}</label>
-                            <input type="datetime-local" class="form-control" id="date" name="date" required>
-                        </div>
-                        <div class="mb-3">
                             <label for="amount_display" class="form-label fw-semibold">{{ tr('Jumlah (Rp)') }}</label>
                             <input type="hidden" name="amount" value="">
                             <input type="text" class="form-control" id="amount_display" name="amount_display" data-rupiah inputmode="numeric" placeholder="0" required>
@@ -209,16 +205,16 @@
                             <div class="col-6 mb-3">
                                 <label for="type" class="form-label fw-semibold">{{ tr('Tipe') }}</label>
                                 <select class="form-select" id="type" name="type" required>
+                                    <option value="expense" selected>{{ tr('Pengeluaran') }}</option>
                                     <option value="income">{{ tr('Pemasukan') }}</option>
-                                    <option value="expense">{{ tr('Pengeluaran') }}</option>
                                 </select>
                             </div>
                             <div class="col-6 mb-3">
                                 <label for="category_id" class="form-label fw-semibold">{{ tr('Kategori') }}</label>
                                 <select class="form-select" id="category_id" name="category_id" required>
                                     <option value="">{{ tr('Pilih') }}</option>
-                                    {% for cat in categories if cat.type == 'income' or cat.type == 'expense' %}
-                                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                    {% for cat in categories if cat.type in ('income', 'expense') and not cat.name.startswith('Transfer') and cat.name != 'Biaya Transfer' %}
+                                        <option value="{{ cat.id }}" data-type="{{ cat.type }}">{{ cat.name }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
@@ -231,6 +227,10 @@
                                     <option value="{{ wallet.id }}">{{ wallet.name }} (Rp {{ (wallet.balance)|rupiah }})</option>
                                 {% endfor %}
                             </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="date" class="form-label fw-semibold">{{ tr('Tanggal & Waktu') }}</label>
+                            <input type="datetime-local" class="form-control" id="date" name="date" required>
                         </div>
                     </div>
                     <div class="modal-footer">

@@ -336,17 +336,21 @@ def register():
             flash('Terlalu banyak percobaan, coba lagi beberapa menit lagi')
             return redirect(url_for('register'))
         if len(username) < 3 or len(username) > 50:
+            record_auth_failure(username)
             flash('Username harus 3-50 karakter')
             return redirect(url_for('register'))
         if len(password) < 8:
+            record_auth_failure(username)
             flash('Password minimal 8 karakter')
             return redirect(url_for('register'))
         if password != confirm:
+            record_auth_failure(username)
             flash('Konfirmasi password tidak cocok')
             return redirect(url_for('register'))
         # Cek apakah username sudah ada
         existing_user = User.query.filter_by(username=username).first()
         if existing_user:
+            record_auth_failure(username)
             flash(translate('Username sudah digunakan'))
             return redirect(url_for('register'))
         user = User(username=username)
@@ -367,6 +371,8 @@ def register():
             Category(name='Biaya Transfer', type='expense', user_id=user.id),
         ]
         db.session.add_all(default_categories)
+        # Dompet bawaan agar pengguna baru bisa langsung mencatat transaksi
+        db.session.add(Wallet(name='Dompet Utama', type='cash', balance=0, user_id=user.id))
         db.session.commit()
         flash(translate('Registrasi berhasil, silakan login'))
         return redirect(url_for('login'))
@@ -413,6 +419,20 @@ def configure_service_worker(response):
     if request.path == '/static/js/sw.js':
         response.headers['Service-Worker-Allowed'] = '/'
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    response.headers.setdefault('Referrer-Policy', 'same-origin')
+    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    response.headers.setdefault('Content-Security-Policy', (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+        "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
+        "img-src 'self' data: blob:; connect-src 'self'; "
+        "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+    ))
+    if _cookie_secure:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
     return response
 
 @app.route('/')
@@ -496,8 +516,11 @@ def categories():
 @app.route('/category/add', methods=['POST'])
 @login_required
 def add_category():
-    name = request.form['name']
-    type_ = request.form['type']
+    name = (request.form.get('name') or '').strip()
+    type_ = request.form.get('type')
+    if not name or len(name) > 100 or type_ not in ('income', 'expense'):
+        flash('Nama kategori harus 1-100 karakter dan tipe harus Pemasukan/Pengeluaran', 'danger')
+        return redirect(url_for('categories'))
     cat = Category(name=name, type=type_, user_id=current_user.id)
     db.session.add(cat)
     db.session.commit()
@@ -511,8 +534,17 @@ def edit_category(id):
     if cat.user_id != current_user.id:
         flash(translate('Anda tidak memiliki akses'))
         return redirect(url_for('categories'))
-    cat.name = request.form['name']
-    cat.type = request.form['type']
+    name = (request.form.get('name') or '').strip()
+    type_ = request.form.get('type')
+    if not name or len(name) > 100 or type_ not in ('income', 'expense'):
+        flash('Nama kategori harus 1-100 karakter dan tipe harus Pemasukan/Pengeluaran', 'danger')
+        return redirect(url_for('categories'))
+    if type_ != cat.type and (Transaction.query.filter_by(category_id=cat.id).count()
+                               or Budget.query.filter_by(category_id=cat.id).count()):
+        flash('Tipe kategori yang sudah dipakai tidak dapat diubah', 'danger')
+        return redirect(url_for('categories'))
+    cat.name = name
+    cat.type = type_
     db.session.commit()
     flash(translate('Kategori diperbarui'))
     return redirect(url_for('categories'))
@@ -675,6 +707,16 @@ def report_preview():
         net_total=totals['net_total'],
     )
 
+
+def _redirect_back(default_endpoint='transactions'):
+    """Kembali ke halaman asal (same-host) setelah aksi, agar konteks tidak hilang."""
+    from urllib.parse import urlparse
+    referrer = request.referrer or ''
+    parsed = urlparse(referrer)
+    if parsed.netloc == request.host and parsed.path not in ('', '/login', '/register'):
+        return redirect(parsed.path + (('?' + parsed.query) if parsed.query else ''))
+    return redirect(url_for(default_endpoint))
+
 @app.route('/transaction/add', methods=['POST'])
 @login_required
 def add_transaction():
@@ -682,7 +724,7 @@ def add_transaction():
         amount = parse_positive_amount(request.form.get('amount'))
     except ValueError as exc:
         flash(str(exc), 'danger')
-        return redirect(url_for('transactions'))
+        return _redirect_back()
 
     desc = request.form['description']
     ttype = request.form['type']
@@ -693,7 +735,7 @@ def add_transaction():
         trans_date = parse_transaction_datetime(request.form.get('date'))
     except (TypeError, ValueError) as exc:
         flash(str(exc), 'danger')
-        return redirect(url_for('transactions'))
+        return _redirect_back()
 
     try:
         create_transaction(
@@ -710,7 +752,7 @@ def add_transaction():
     except Exception as exc:
         logger.error('Transaction create error', exc_info=True)
         flash(str(exc), 'danger')
-    return redirect(url_for('transactions'))
+    return _redirect_back()
 
 @app.route('/transaction/edit/<int:id>', methods=['POST'])
 @login_required
