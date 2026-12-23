@@ -1913,3 +1913,53 @@ button.wallet-action-danger { width: auto; min-width: 38px; padding: 0 12px; fon
 .btn-primary:active, .btn-success:active, .btn-danger:active, .btn-warning:active, .btn-info:active {
     color: #fff !important;
 }
+
+/* Pagination modern: satu bar pill melayang, berlaku mobile & desktop */
+.pagination-container {
+    display: flex; align-items: center; justify-content: center;
+    flex-wrap: nowrap; gap: 4px;
+    width: fit-content; max-width: 100%;
+    margin: 22px auto 34px; padding: 6px;
+    background: var(--card-color);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    box-shadow: var(--shadow-soft);
+}
+.pagination-numbers { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.pagination-container .page {
+    min-width: 40px; height: 40px; padding: 0 10px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 999px; background: transparent;
+    color: var(--muted-text-color); font-size: .92rem; font-weight: 600;
+    font-variant-numeric: tabular-nums; text-decoration: none;
+    transition: background .18s ease, color .18s ease, transform .18s ease;
+}
+.pagination-container .page:hover { background: var(--surface-muted); color: var(--text-color); transform: none; opacity: 1; }
+.pagination-container .page.active {
+    background: var(--gradient-primary); color: #fff; font-weight: 800;
+    box-shadow: 0 8px 18px rgba(13, 59, 92, .32);
+}
+.pagination-container .btn-nav {
+    height: 40px; padding: 0 16px;
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 0; border-radius: 999px; background: transparent;
+    color: var(--text-color); font-size: .92rem; font-weight: 700;
+    text-decoration: none; white-space: nowrap;
+    transition: background .18s ease, color .18s ease;
+}
+.pagination-container .btn-nav:hover { background: rgba(15,118,110,.12); color: #0f766e; transform: none; opacity: 1; }
+[data-theme="dark"] .pagination-container .btn-nav:hover,
+.dark-mode .pagination-container .btn-nav:hover { background: rgba(45,212,191,.16); color: #5eead4; }
+.pagination-container .btn-nav.disabled { opacity: .35; pointer-events: none; }
+.pagination-container .dots {
+    min-width: 28px; padding: 0; text-align: center;
+    color: var(--muted-text-color); font-weight: 700; letter-spacing: 1px;
+}
+@media (max-width: 575.98px) {
+    .pagination-container { gap: 2px; padding: 5px; margin: 18px auto 28px; }
+    .pagination-numbers { gap: 2px; }
+    .pagination-container .page { min-width: 37px; height: 37px; padding: 0 7px; font-size: .88rem; }
+    .pagination-container .btn-nav { height: 37px; width: 37px; padding: 0; justify-content: center; }
+    .pagination-container .btn-nav-label { display: none; }
+    .pagination-container .dots { min-width: 20px; }
+}

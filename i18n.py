@@ -56,6 +56,8 @@ TRANSLATIONS = {
     'Semua Tipe': 'All types',
     'Cari deskripsi...': 'Search description...',
     '‹ Sebelumnya': '‹ Previous',
+    'Sebelumnya': 'Previous',
+    'Selanjutnya': 'Next',
     'Selanjutnya ›': 'Next ›',
     'Tampilkan': 'Show',
     'Lihat Semua': 'View all',
