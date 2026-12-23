@@ -1886,3 +1886,22 @@ button.wallet-action-danger { width: auto; min-width: 38px; padding: 0 12px; fon
 @media (min-width: 1400px) {
     .main-content { max-width: 1360px; }
 }
+
+/* Desktop dashboard: info memanjang, dua grafik sejajar, transaksi & tren memanjang */
+@media (min-width: 992px) {
+    #dashboard-content { display: flex; flex-direction: row; flex-wrap: wrap; gap: 18px; }
+    #dashboard-content > .row { display: contents; }
+    #dashboard-content .dash-insight,
+    #dashboard-content .dash-category,
+    #dashboard-content .dash-compare,
+    #dashboard-content .dash-recent,
+    #dashboard-content .dash-trend { padding: 0; margin: 0; min-width: 0; }
+    #dashboard-content .dash-insight { order: 1; flex: 0 0 100%; width: 100%; max-width: 100%; }
+    #dashboard-content .dash-compare { order: 2; flex: 0 0 calc(50% - 10px); width: calc(50% - 10px); max-width: calc(50% - 10px); }
+    #dashboard-content .dash-category { order: 3; flex: 0 0 calc(50% - 10px); width: calc(50% - 10px); max-width: calc(50% - 10px); }
+    #dashboard-content .dash-recent { order: 4; flex: 0 0 100%; width: 100%; max-width: 100%; }
+    #dashboard-content .dash-trend { order: 5; flex: 0 0 100%; width: 100%; max-width: 100%; }
+    #dashboard-content .smart-insight-card { height: auto; padding: 16px 22px; }
+    #dashboard-content .dash-compare .card,
+    #dashboard-content .dash-category .card { height: 100%; }
+}

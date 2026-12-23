@@ -277,7 +277,7 @@ function initializeGlobalSkeletonLoading() {
             });
 
             document.querySelectorAll("[id$='content']").forEach(function (element) {
-                element.style.display = 'block';
+                element.style.display = '';
             });
         }, 300);
     });
