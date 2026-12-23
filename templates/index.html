@@ -1,6 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
+{% block body_class %}dashboard-page{% endblock %}
 {% block content %}
+<section class="hero-header">
+    <div class="hero-top">
+        <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="Logo Finance App" class="hero-logo">
+        <div class="hero-greet">
+            <small>{{ tr(greeting|default('Selamat pagi')) }},</small>
+            <b>{{ current_user.username }}</b>
+        </div>
+        <div class="hero-right">
+            <span class="hero-lang">
+                <a href="{{ url_for('set_language', lang='id') }}" class="{% if lang == 'id' %}active{% endif %}">ID</a>
+                <span class="opacity-50">|</span>
+                <a href="{{ url_for('set_language', lang='en') }}" class="{% if lang == 'en' %}active{% endif %}">EN</a>
+            </span>
+            <button type="button" class="hero-circle" data-theme-toggle aria-label="Toggle dark mode" title="Ubah tema">
+                <i class="bi bi-moon-stars-fill"></i>
+            </button>
+        </div>
+    </div>
+    <div class="hero-label">
+        <span>{{ tr('Total Saldo') }}</span>
+        <button type="button" class="hero-eye" id="toggleBalance" aria-label="{{ tr('Sembunyikan saldo') }}" title="{{ tr('Sembunyikan saldo') }}">
+            <i class="bi bi-eye" id="toggleBalanceIcon"></i>
+        </button>
+    </div>
+    <div class="hero-amount" id="heroAmount" data-value="Rp {{ (total_balance)|rupiah }}">Rp {{ (total_balance)|rupiah }}</div>
+    {% set delta = month_delta|default(0) %}
+    <span class="hero-pill {% if delta < 0 %}negative{% endif %}" id="heroDelta" data-value="{% if delta >= 0 %}↑{% else %}↓{% endif %} Rp {{ (delta|abs)|rupiah }} {{ tr('bulan ini') }}">{% if delta >= 0 %}↑{% else %}↓{% endif %} Rp {{ (delta|abs)|rupiah }} {{ tr('bulan ini') }}</span>
+    <div class="hero-btns">
+        <button type="button" class="hero-btn hero-btn-dark" data-bs-toggle="modal" data-bs-target="#addTransactionModal" data-tx-type="expense">−&nbsp; {{ tr('Pengeluaran') }}</button>
+        <button type="button" class="hero-btn hero-btn-light" data-bs-toggle="modal" data-bs-target="#addTransactionModal" data-tx-type="income">+&nbsp; {{ tr('Pemasukan') }}</button>
+    </div>
+</section>
+
 <div id="skeleton-dashboard" class="dashboard-skeleton" aria-hidden="true">
     <div class="row g-3 mb-1">
         <div class="col-12 col-md-4">
@@ -64,20 +98,6 @@
 <div id="dashboard-content" class="dashboard-container" style="display:none;">
 <div class="row g-3">
     <div class="col-12 col-md-4">
-        <div class="card bg-primary text-white balance-card">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center mb-2">
-                    <i class="bi bi-wallet2 fs-1 me-3"></i>
-                    <div>
-                        <h6 class="text-white-50 mb-0">{{ tr('Total Saldo') }}</h6>
-                        <h2 class="card-title mb-0">Rp {{ (total_balance)|rupiah }}</h2>
-                    </div>
-                </div>
-                <div class="mt-auto">
-                    <small class="text-white-50"><i class="bi bi-arrow-up-short"></i> {{ tr('Update terakhir hari ini') }}</small>
-                </div>
-            </div>
-        </div>
         <div class="smart-insight-card" role="status" aria-live="polite">
             💡 {{ tr(smart_insight|default('Catat transaksi untuk insight')) }}
         </div>
@@ -487,5 +507,38 @@
       }
     }
   });
+</script>
+<script>
+(function () {
+    // Sembunyikan / tampilkan saldo (diingat di perangkat ini)
+    var amount = document.getElementById('heroAmount');
+    var delta = document.getElementById('heroDelta');
+    var btn = document.getElementById('toggleBalance');
+    var icon = document.getElementById('toggleBalanceIcon');
+    function applyHidden(hidden) {
+        if (amount) amount.textContent = hidden ? 'Rp •••••••' : amount.dataset.value;
+        if (delta) delta.textContent = hidden ? '•••••••' : delta.dataset.value;
+        if (icon) icon.className = hidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+        if (btn) btn.setAttribute('aria-label', hidden ? "{{ tr('Tampilkan saldo') }}" : "{{ tr('Sembunyikan saldo') }}");
+    }
+    var hidden = false;
+    try { hidden = localStorage.getItem('finance-hide-balance') === '1'; } catch (e) {}
+    applyHidden(hidden);
+    if (btn) btn.addEventListener('click', function () {
+        hidden = !hidden;
+        try { localStorage.setItem('finance-hide-balance', hidden ? '1' : '0'); } catch (e) {}
+        applyHidden(hidden);
+    });
+    // Tombol Pengeluaran/Pemasukan membuka modal dengan tipe terpilih
+    document.querySelectorAll('[data-tx-type]').forEach(function (el) {
+        el.addEventListener('click', function () {
+            var type = document.getElementById('type');
+            if (type) {
+                type.value = el.dataset.txType;
+                type.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+    });
+})();
 </script>
 {% endblock %}

@@ -461,7 +461,19 @@ def dashboard():
         elif len(recent_transactions) >= 5 and total_expense > (total_income * 0.7):
             smart_insight = "Pengeluaran harian cukup tinggi"
 
-    return render_template('index.html', 
+    hour_wib = normalize_wib_storage(now_wib()).hour
+    if hour_wib < 11:
+        greeting = 'Selamat pagi'
+    elif hour_wib < 15:
+        greeting = 'Selamat siang'
+    elif hour_wib < 19:
+        greeting = 'Selamat sore'
+    else:
+        greeting = 'Selamat malam'
+
+    return render_template('index.html',
+                           greeting=greeting,
+                           month_delta=total_income - total_expense,
                            total_balance=dashboard_data['total_balance'],
                            income=dashboard_data['chart_income'],
                            expense=dashboard_data['chart_expense'],

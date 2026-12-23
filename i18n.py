@@ -61,6 +61,13 @@ TRANSLATIONS = {
     'Lihat Semua': 'View all',
     # Dashboard
     'Total Saldo': 'Total balance',
+    'Selamat pagi': 'Good morning',
+    'Selamat siang': 'Good afternoon',
+    'Selamat sore': 'Good evening',
+    'Selamat malam': 'Good evening',
+    'bulan ini': 'this month',
+    'Sembunyikan saldo': 'Hide balance',
+    'Tampilkan saldo': 'Show balance',
     'Update terakhir hari ini': 'Last updated today',
     'Saldo masih stabil': 'Balance is stable',
     'Catat transaksi untuk insight': 'Record transactions for insights',
