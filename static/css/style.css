@@ -2017,7 +2017,7 @@ button.wallet-action-danger { width: auto; min-width: 38px; padding: 0 12px; fon
 @media (min-width: 992px) {
     .sidebar-logout-form { margin-top: 12px; padding: 0 8px; }
     .sidebar-logout {
-        width: 100% !important; height: 42px; padding: 0 14px; gap: 8px; font-size: 1.25rem;
+        width: 42px !important; height: 42px; padding: 0; font-size: 1.25rem; border-radius: 12px;
         font-weight: 700; justify-content: center;
     }
 }
