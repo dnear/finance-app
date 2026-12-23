@@ -1,10 +1,3 @@
-// Escape teks dari user sebelum masuk innerHTML (cegah stored XSS)
-window.escapeHtml = function (value) {
-    return String(value ?? '').replace(/[&<>"']/g, function (ch) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-    });
-};
-
 // script.js
 document.addEventListener('DOMContentLoaded', function() {
     initializeTheme();
@@ -22,7 +15,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            // Tombol submit form POST; konfirmasi cukup, browser yang mengirim.
+            const deleteUrl = this.getAttribute('data-delete-url') || this.getAttribute('href');
+            if (deleteUrl) {
+                window.location.href = deleteUrl;
+            }
         });
     });
 

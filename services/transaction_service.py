@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 from sqlalchemy.orm import joinedload
 
-from models import Category, db, Transaction, Wallet
+from models import db, Transaction, Wallet
 from utils.datetime_utils import now_wib, to_wib
 
 
@@ -121,21 +121,10 @@ def calculate_transaction_totals(transactions):
     }
 
 
-def validate_category(user_id, category_id, transaction_type):
-    """Kategori harus milik user dan tipenya sesuai tipe transaksi."""
-    category = Category.query.get(category_id)
-    if not category or category.user_id != user_id:
-        raise ValueError('Kategori tidak valid')
-    if category.type != transaction_type:
-        raise ValueError('Tipe kategori tidak sesuai dengan tipe transaksi')
-    return category
-
-
 def create_transaction(user_id, wallet_id, amount, category_id, description, transaction_type, date=None):
     from services.wallet_service import apply_transaction_effect, get_wallet_for_transaction
 
     try:
-        validate_category(user_id, category_id, transaction_type)
         transaction_date = date or normalize_wib_storage(now_wib())
         wallet = get_wallet_for_transaction(user_id, wallet_id, require_add_permission=True)
         apply_transaction_effect(wallet, amount, transaction_type)
@@ -173,8 +162,6 @@ def update_transaction(transaction, user_id, wallet_id, amount, category_id, des
         old_tx = Transaction.query.get(transaction.id)
         if not old_tx:
             raise ValueError('Transaksi tidak ditemukan')
-
-        validate_category(user_id, category_id, transaction_type)
 
         # 1) Revert efek transaksi lama terlebih dulu.
         old_wallet = Wallet.query.get(old_tx.wallet_id)

@@ -10,53 +10,51 @@
 
 <div id="budgets-content" style="display:none;">
 <div class="row">
-    <div class="col-md-4 order-2 order-md-1">
+    <div class="col-md-4">
         <div class="card">
-            <div class="card-header bg-primary text-white">{{ tr('Tambah Anggaran') }}</div>
+            <div class="card-header bg-primary text-white">Tambah Anggaran</div>
             <div class="card-body">
                 <form action="{{ url_for('add_budget') }}" method="post">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
-                        <label for="category_id" class="form-label">{{ tr('Kategori') }}</label>
+                        <label for="category_id" class="form-label">Kategori</label>
                         <select class="form-select" name="category_id" required>
-                            <option value="">{{ tr('Pilih Kategori') }}</option>
+                            <option value="">Pilih Kategori</option>
                             {% for cat in categories if cat.type == 'expense' %}
                                 <option value="{{ cat.id }}">{{ cat.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label for="start_date" class="form-label">{{ tr('Tanggal Mulai') }}</label>
+                        <label for="start_date" class="form-label">Tanggal Mulai</label>
                         <input type="date" class="form-control" name="start_date" required>
                     </div>
                     <div class="mb-3">
-                        <label for="amount_display" class="form-label">{{ tr('Target Anggaran') }}</label>
+                        <label for="amount_display" class="form-label">Target Anggaran</label>
                         <div class="input-group">
                             <span class="input-group-text">Rp</span>
                             <input type="hidden" name="amount" value="">
                             <input type="text" class="form-control" name="amount_display" data-rupiah inputmode="numeric" required>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary">{{ tr('Simpan') }}</button>
+                    <button type="submit" class="btn btn-primary">Simpan</button>
                 </form>
             </div>
         </div>
     </div>
-    <div class="col-md-8 order-1 order-md-2">
+    <div class="col-md-8">
         <div class="card">
-            <div class="card-header bg-primary text-white">{{ tr('Daftar Anggaran') }}</div>
+            <div class="card-header bg-primary text-white">Daftar Anggaran</div>
             <div class="card-body">
-                <div class="table-responsive">
-                <table class="table table-hover text-nowrap">
+                <table class="table table-hover">
                     <thead>
                         <tr>
-                            <th>{{ tr('Kategori') }}</th>
-                            <th class="hide-mobile">{{ tr('Target') }}</th>
-                            <th>{{ tr('Terpakai') }}</th>
-                            <th>{{ tr('Sisa') }}</th>
-                            <th class="hide-mobile">{{ tr('Penggunaan') }}</th>
-                            <th class="hide-mobile">{{ tr('Status') }}</th>
-                            <th class="hide-mobile">{{ tr('Aksi') }}</th>
+                            <th>Kategori</th>
+                            <th>Target</th>
+                            <th>Terpakai</th>
+                            <th>Sisa</th>
+                            <th class="hide-mobile">Penggunaan</th>
+                            <th class="hide-mobile">Status</th>
+                            <th class="hide-mobile">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -65,24 +63,16 @@
                         {% set terpakai = item.terpakai %}
                         {% set persentase = (terpakai / budget.amount * 100) if budget.amount > 0 else 0 %}
                         <tr class="budget-row" onclick="toggleBudgetDetail('details-{{ budget.id }}')">
-                            <td>
-                                {{ budget.category.name }}
-                                <div class="d-md-none mt-1">
-                                    <div class="progress" style="height: 8px;">
-                                        <div class="progress-bar {% if persentase > 100 %}bg-danger{% elif persentase > 80 %}bg-warning{% else %}bg-success{% endif %}" role="progressbar" style="width: {{ [persentase, 100]|min }}%" aria-valuenow="{{ persentase }}" aria-valuemin="0" aria-valuemax="100"></div>
-                                    </div>
-                                    <small class="text-muted">{{ "%.0f"|format(persentase) }}% terpakai</small>
-                                </div>
-                            </td>
-                            <td class="hide-mobile"><strong>Rp {{ (budget.amount)|rupiah }}</strong></td>
+                            <td>{{ budget.category.name }}</td>
+                            <td><strong>Rp {{ "{:,.0f}".format(budget.amount) }}</strong></td>
                             <td class="{% if terpakai > budget.amount %}text-danger{% else %}text-success{% endif %}">
                                 <a href="#" class="text-decoration-none text-reset" onclick="event.stopPropagation(); showBudgetDetails({{ budget.id }}); return false;">
-                                    Rp {{ (terpakai)|rupiah }}
+                                    Rp {{ "{:,.0f}".format(terpakai) }}
                                 </a>
                             </td>
                             <td>
                                 <span class="{% if budget.amount - terpakai < 0 %}text-danger fw-bold{% else %}text-success{% endif %}">
-                                    Rp {{ ([budget.amount - terpakai, 0]|max)|rupiah }}
+                                    Rp {{ "{:,.0f}".format([budget.amount - terpakai, 0]|max) }}
                                 </span>
                             </td>
                             <td class="hide-mobile">
@@ -94,17 +84,16 @@
                             </td>
                             <td class="hide-mobile">
                                 {% if persentase > 100 %}
-                                    <span class="badge bg-danger">{{ tr('Melebihi') }}</span>
+                                    <span class="badge bg-danger">Melebihi</span>
                                 {% elif persentase > 80 %}
-                                    <span class="badge bg-warning text-dark">{{ tr('Hati-hati') }}</span>
+                                    <span class="badge bg-warning text-dark">Hati-hati</span>
                                 {% else %}
-                                    <span class="badge bg-success">{{ tr('Aman') }}</span>
+                                    <span class="badge bg-success">Aman</span>
                                 {% endif %}
                             </td>
                             <td class="hide-mobile">
                                 <form action="/budget/delete/{{ budget.id }}" method="POST" onsubmit="event.stopPropagation(); return confirm('Hapus budget ini?');" class="d-inline">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-sm btn-danger">{{ tr('Hapus') }}</button>
+                                    <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
                                 </form>
                             </td>
                         </tr>
@@ -112,7 +101,7 @@
                             <td colspan="7">
                                 <div class="budget-details-content">
                                     <div class="detail-item">
-                                        <span>{{ tr('Penggunaan:') }}</span>
+                                        <span>Penggunaan:</span>
                                         <div class="progress w-50" style="height: 15px;">
                                             <div class="progress-bar {% if persentase > 100 %}bg-danger{% elif persentase > 80 %}bg-warning{% else %}bg-success{% endif %}" role="progressbar" style="width: {{ [persentase, 100]|min }}%" aria-valuenow="{{ persentase }}" aria-valuemin="0" aria-valuemax="100">
                                                 {{ "%.0f"|format(persentase) }}%
@@ -120,20 +109,19 @@
                                         </div>
                                     </div>
                                     <div class="detail-item">
-                                        <span>{{ tr('Status:') }}</span>
+                                        <span>Status:</span>
                                         {% if persentase > 100 %}
-                                            <span class="badge bg-danger">{{ tr('Melebihi') }}</span>
+                                            <span class="badge bg-danger">Melebihi</span>
                                         {% elif persentase > 80 %}
-                                            <span class="badge bg-warning text-dark">{{ tr('Hati-hati') }}</span>
+                                            <span class="badge bg-warning text-dark">Hati-hati</span>
                                         {% else %}
-                                            <span class="badge bg-success">{{ tr('Aman') }}</span>
+                                            <span class="badge bg-success">Aman</span>
                                         {% endif %}
                                     </div>
                                     <div class="detail-item">
-                                        <span>{{ tr('Aksi:') }}</span>
+                                        <span>Aksi:</span>
                                         <form action="/budget/delete/{{ budget.id }}" method="POST" onsubmit="event.stopPropagation(); return confirm('Hapus budget ini?');" class="d-inline">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <button type="submit" class="btn btn-sm btn-danger">{{ tr('Hapus') }}</button>
+                                            <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
                                         </form>
                                     </div>
                                 </div>
@@ -141,12 +129,11 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="7" class="text-center">{{ tr('Belum ada anggaran untuk bulan ini') }}</td>
+                            <td colspan="7" class="text-center">Belum ada anggaran untuk bulan ini</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
-                </div>
             </div>
         </div>
     </div>
@@ -157,7 +144,7 @@
     <div class="col-12">
         <div class="card">
             <div class="card-header bg-primary text-white">
-                <i class="bi bi-bar-chart"></i> {{ tr('Anggaran vs Realisasi') }}
+                <i class="bi bi-bar-chart"></i> Anggaran vs Realisasi
             </div>
             <div class="card-body">
                 <canvas id="budgetRealizationChart" width="400" height="200"></canvas>
@@ -171,7 +158,7 @@
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="budgetDetailsModalLabel">{{ tr('Detail Transaksi Anggaran') }}</h5>
+        <h5 class="modal-title" id="budgetDetailsModalLabel">Detail Transaksi Anggaran</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
@@ -190,9 +177,9 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ tr('Tutup') }}</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
         <button type="button" class="btn btn-success" id="downloadBudgetPdfBtn">
-          <i class="bi bi-file-earmark-pdf"></i> {{ tr('Export PDF Profesional') }}
+          <i class="bi bi-file-earmark-pdf"></i> Export PDF Profesional
         </button>
       </div>
     </div>
@@ -245,28 +232,28 @@ function showBudgetDetails(budgetId) {
     .then(data => {
       let html = '';
       html += '<div class="mb-3">';
-      html += '<h6 class="text-muted">{{ tr('Kategori') }}</h6>';
-      html += '<p class="fs-5 fw-bold">' + escapeHtml(data.budget_category) + '</p>';
+      html += '<h6 class="text-muted">Kategori</h6>';
+      html += '<p class="fs-5 fw-bold">' + data.budget_category + '</p>';
       html += '</div>';
       html += '<div class="row mb-3">';
       html += '<div class="col-md-6">';
-      html += '<h6 class="text-muted">{{ tr('Target Anggaran') }}</h6>';
+      html += '<h6 class="text-muted">Target Anggaran</h6>';
       html += '<p class="fs-5 fw-bold text-primary">Rp ' + parseFloat(data.budget_amount).toLocaleString('id-ID', {maximumFractionDigits: 0}) + '</p>';
       html += '</div>';
       html += '<div class="col-md-6">';
-      html += '<h6 class="text-muted">{{ tr('Periode') }}</h6>';
-      html += '<p class="fs-6">' + escapeHtml(data.start_date) + ' - ' + escapeHtml(data.end_date) + '</p>';
+      html += '<h6 class="text-muted">Periode</h6>';
+      html += '<p class="fs-6">' + data.start_date + ' - ' + data.end_date + '</p>';
       html += '</div>';
       html += '</div>';
-      html += '<h6 class="mt-4 mb-3">{{ tr('Rincian Transaksi Pengeluaran') }}</h6>';
+      html += '<h6 class="mt-4 mb-3">Rincian Transaksi Pengeluaran</h6>';
       html += '<div class="table-responsive">';
       html += '<table class="table table-sm table-hover">';
       html += '<thead>';
       html += '<tr>';
-      html += '<th>{{ tr('Tanggal') }}</th>';
-      html += '<th>{{ tr('Deskripsi') }}</th>';
-      html += '<th>{{ tr('Jumlah') }}</th>';
-      html += '<th>{{ tr('Dompet') }}</th>';
+      html += '<th>Tanggal</th>';
+      html += '<th>Deskripsi</th>';
+      html += '<th>Jumlah</th>';
+      html += '<th>Dompet</th>';
       html += '</tr>';
       html += '</thead>';
       html += '<tbody>';
@@ -275,14 +262,14 @@ function showBudgetDetails(budgetId) {
         data.transactions.forEach(t => {
           const amount = parseFloat(t.amount);
           html += '<tr>';
-          html += '<td>' + escapeHtml(t.date) + '</td>';
-          html += '<td>' + escapeHtml(t.description) + '</td>';
+          html += '<td>' + t.date + '</td>';
+          html += '<td>' + t.description + '</td>';
           html += '<td class="text-end">Rp ' + amount.toLocaleString('id-ID', {maximumFractionDigits: 0}) + '</td>';
-          html += '<td><small class="text-muted">' + escapeHtml(t.wallet) + '</small></td>';
+          html += '<td><small class="text-muted">' + t.wallet + '</small></td>';
           html += '</tr>';
         });
       } else {
-        html += '<tr><td colspan="4" class="text-center text-muted">{{ tr('Tidak ada transaksi') }}</td></tr>';
+        html += '<tr><td colspan="4" class="text-center text-muted">Tidak ada transaksi</td></tr>';
       }
       
       html += '</tbody>';
@@ -290,17 +277,17 @@ function showBudgetDetails(budgetId) {
       html += '</div>';
       html += '<div class="row mt-3 pt-3 border-top">';
       html += '<div class="col-md-6">';
-      html += '<h6 class="text-muted">{{ tr('Total Pengeluaran') }}</h6>';
+      html += '<h6 class="text-muted">Total Pengeluaran</h6>';
       html += '<p class="fs-5 fw-bold text-danger">Rp ' + parseFloat(data.total_expense).toLocaleString('id-ID', {maximumFractionDigits: 0}) + '</p>';
       html += '</div>';
       html += '<div class="col-md-6">';
-      html += '<h6 class="text-muted">{{ tr('Total Pemasukan') }}</h6>';
+      html += '<h6 class="text-muted">Total Pemasukan</h6>';
       html += '<p class="fs-5 fw-bold text-success">Rp ' + parseFloat(data.total_income).toLocaleString('id-ID', {maximumFractionDigits: 0}) + '</p>';
       html += '</div>';
       html += '</div>';
       html += '<div class="row mt-2">';
       html += '<div class="col-md-6">';
-      html += '<h6 class="text-muted">{{ tr('Sisa Anggaran') }}</h6>';
+      html += '<h6 class="text-muted">Sisa Anggaran</h6>';
       const remainingClass = parseFloat(data.remaining) >= 0 ? 'text-success' : 'text-danger';
       html += '<p class="fs-5 fw-bold ' + remainingClass + '">';
       html += 'Rp ' + parseFloat(data.remaining).toLocaleString('id-ID', {maximumFractionDigits: 0});
@@ -308,7 +295,7 @@ function showBudgetDetails(budgetId) {
       html += '</div>';
       html += '<div class="col-md-6">';
       const netClass = parseFloat(data.net) >= 0 ? 'text-success' : 'text-danger';
-      html += '<h6 class="text-muted">{{ tr('Selisih (Info)') }}</h6>';
+      html += '<h6 class="text-muted">Selisih (Info)</h6>';
       html += '<p class="fs-5 fw-bold ' + netClass + '">';
       html += 'Rp ' + parseFloat(data.net).toLocaleString('id-ID', {maximumFractionDigits: 0});
       html += '</p>';
@@ -319,7 +306,7 @@ function showBudgetDetails(budgetId) {
     })
     .catch(err => {
       console.error('Error:', err);
-      detailsContent.innerHTML = '<div class="alert alert-danger">{{ tr('Terjadi kesalahan saat memuat data') }}</div>';
+      detailsContent.innerHTML = '<div class="alert alert-danger">Terjadi kesalahan saat memuat data</div>';
     });
   
   modal.show();
