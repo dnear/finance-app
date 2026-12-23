@@ -10,69 +10,75 @@
 <div id="transactions-content" style="display:none;">
 <div class="card">
     <div class="card-header bg-transparent d-flex justify-content-between align-items-center flex-wrap">
-        <span><i class="bi bi-list-ul me-2"></i> Daftar Transaksi</span>
+        <span><i class="bi bi-list-ul me-2"></i> {{ tr('Daftar Transaksi') }}</span>
     </div>
     <div class="card-body p-0">
         <!-- filter form -->
         <div class="p-3">
+            {% set filter_aktif = request.args.get('start_date') or request.args.get('end_date') or request.args.get('category_id') or request.args.get('wallet_id') or request.args.get('type') or request.args.get('search') %}
+            <button class="btn btn-outline-primary w-100 d-md-none mb-2" type="button" data-bs-toggle="collapse" data-bs-target="#transactionFilterCollapse" aria-expanded="{{ 'true' if filter_aktif else 'false' }}" aria-controls="transactionFilterCollapse">
+                <i class="bi bi-funnel me-1"></i> Filter{% if filter_aktif %} <span class="badge bg-primary">{{ tr('aktif') }}</span>{% endif %}
+            </button>
+            <div class="collapse d-md-block{% if filter_aktif %} show{% endif %}" id="transactionFilterCollapse">
             <form class="transaction-filter-form" method="GET" action="{{ url_for('transactions') }}" id="transactionFilterForm">
                 <input type="hidden" name="per_page" value="{{ per_page }}">
                 <div class="transaction-filter-field">
-                    <label class="form-label">Tanggal Mulai</label>
+                    <label class="form-label">{{ tr('Tanggal Mulai') }}</label>
                     <input type="date" name="start_date" class="form-control" value="{{ request.args.get('start_date', start_date or '') }}">
                 </div>
                 <div class="transaction-filter-field">
-                    <label class="form-label">Tanggal Selesai</label>
+                    <label class="form-label">{{ tr('Tanggal Selesai') }}</label>
                     <input type="date" name="end_date" class="form-control" value="{{ request.args.get('end_date', end_date or '') }}">
                 </div>
                 <div class="transaction-filter-field">
-                    <label class="form-label">Kategori</label>
+                    <label class="form-label">{{ tr('Kategori') }}</label>
                     <select name="category_id" class="form-select">
-                        <option value="">Semua Kategori</option>
+                        <option value="">{{ tr('Semua Kategori') }}</option>
                         {% for cat in categories %}
                             <option value="{{ cat.id }}" {% if request.args.get('category_id') == cat.id|string or category_filter == cat.id %}selected{% endif %}>{{ cat.name }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="transaction-filter-field">
-                    <label class="form-label">Wallet / Akun</label>
+                    <label class="form-label">{{ tr('Dompet') }}</label>
                     <select name="wallet_id" class="form-select">
-                        <option value="">Semua Wallet</option>
+                        <option value="">{{ tr('Semua Dompet') }}</option>
                         {% for wallet in wallets %}
                             <option value="{{ wallet.id }}" {% if request.args.get('wallet_id') == wallet.id|string or wallet_filter == wallet.id %}selected{% endif %}>{{ wallet.name }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="transaction-filter-field">
-                    <label class="form-label">Tipe</label>
+                    <label class="form-label">{{ tr('Tipe') }}</label>
                     <select name="type" class="form-select">
-                        <option value="">Semua Tipe</option>
-                        <option value="income" {% if request.args.get('type') == 'income' or type_filter == 'income' %}selected{% endif %}>Income</option>
-                        <option value="expense" {% if request.args.get('type') == 'expense' or type_filter == 'expense' %}selected{% endif %}>Expense</option>
+                        <option value="">{{ tr('Semua Tipe') }}</option>
+                        <option value="income" {% if request.args.get('type') == 'income' or type_filter == 'income' %}selected{% endif %}>{{ tr('Pemasukan') }}</option>
+                        <option value="expense" {% if request.args.get('type') == 'expense' or type_filter == 'expense' %}selected{% endif %}>{{ tr('Pengeluaran') }}</option>
                     </select>
                 </div>
                 <div class="transaction-filter-field transaction-filter-search">
-                    <label class="form-label">Deskripsi</label>
-                    <input type="text" name="search" class="form-control" value="{{ request.args.get('search', '') }}" placeholder="Cari deskripsi...">
+                    <label class="form-label">{{ tr('Deskripsi') }}</label>
+                    <input type="text" name="search" class="form-control" value="{{ request.args.get('search', '') }}" placeholder="{{ tr('Cari deskripsi...') }}">
                 </div>
                 <div class="transaction-filter-actions">
                     <div class="transaction-action-row d-flex flex-nowrap flex-sm-wrap gap-2 w-100">
-                        <button type="submit" class="btn btn-primary flex-fill flex-sm-grow-0">Filter</button>
-                        <a href="{{ url_for('transactions') }}" class="btn btn-secondary flex-fill flex-sm-grow-0">Reset</a>
+                        <button type="submit" class="btn btn-primary flex-fill flex-sm-grow-0">{{ tr('Filter') }}</button>
+                        <a href="{{ url_for('transactions') }}" class="btn btn-secondary flex-fill flex-sm-grow-0">{{ tr('Reset') }}</a>
                         <button type="button" class="btn btn-outline-primary flex-fill flex-sm-grow-0" id="previewReportButton">
-                            <i class="bi bi-eye"></i> Preview Report
+                            <i class="bi bi-eye"></i> {{ tr('Pratinjau') }}
                         </button>
                     </div>
                 </div>
             </form>
+            </div>
         </div>
         <!-- Desktop View (Table) -->
         {% if not transactions.items %}
         <div class="empty-state d-none d-md-flex">
             <div>
                 <i class="bi bi-inbox d-block mb-2"></i>
-                <div class="empty-state-title">Tidak ada transaksi</div>
-                <div class="empty-state-subtitle">Coba ubah filter atau tambahkan transaksi baru.</div>
+                <div class="empty-state-title">{{ tr('Tidak ada transaksi') }}</div>
+                <div class="empty-state-subtitle">{{ tr('Coba ubah filter atau tambahkan transaksi baru.') }}</div>
             </div>
         </div>
         {% endif %}
@@ -80,13 +86,13 @@
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th>Tanggal</th>
-                        <th>Deskripsi</th>
-                        <th>Jumlah</th>
-                        <th>Tipe</th>
-                        <th>Kategori</th>
-                        <th>Dompet</th>
-                        <th class="text-center">Aksi</th>
+                        <th>{{ tr('Tanggal') }}</th>
+                        <th>{{ tr('Deskripsi') }}</th>
+                        <th>{{ tr('Jumlah') }}</th>
+                        <th>{{ tr('Tipe') }}</th>
+                        <th>{{ tr('Kategori') }}</th>
+                        <th>{{ tr('Dompet') }}</th>
+                        <th class="text-center">{{ tr('Aksi') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -94,14 +100,14 @@
                     <tr>
                         <td>{{ to_wib(t.date).strftime('%d/%m/%Y %H:%M') }}</td>
                         <td>{{ t.description|truncate(30) }}</td>
-                        <td class="{{ 'income' if t.type=='income' else 'expense' }}">Rp {{ "{:,.0f}".format(t.amount) }}</td>
+                        <td class="{{ 'income' if t.type=='income' else 'expense' }}">Rp {{ (t.amount)|rupiah }}</td>
                         <td><span class="badge {{ 'bg-success' if t.type=='income' else 'bg-danger' }}">{{ 'Pemasukan' if t.type=='income' else 'Pengeluaran' }}</span></td>
                         <td>{{ t.category.name }}</td>
                         <td>{{ t.wallet.name }}</td>
                         <td>
                             <div class="d-flex justify-content-center gap-1">
-                                <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editModal{{ t.id }}" title="Edit"><i class="bi bi-pencil"></i></button>
-                                <button type="button" class="btn btn-sm btn-danger delete-confirm" title="Hapus" data-delete-url="{{ url_for('delete_transaction', id=t.id) }}"><i class="bi bi-trash"></i></button>
+                                <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editModal{{ t.id }}" title="{{ tr('Edit') }}"><i class="bi bi-pencil"></i></button>
+                                <form action="{{ url_for('delete_transaction', id=t.id) }}" method="post" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-sm btn-danger delete-confirm" title="{{ tr('Hapus') }}"><i class="bi bi-trash"></i></button></form>
                             </div>
                         </td>
                     </tr>
@@ -128,7 +134,7 @@
                     </div>
                     <div class="text-end">
                         <div class="amount {{ 'income' if t.type=='income' else 'expense' }}">
-                            {{ '+' if t.type=='income' else '-' }}Rp {{ "{:,.0f}".format(t.amount) }}
+                            {{ '+' if t.type=='income' else '-' }}Rp {{ (t.amount)|rupiah }}
                         </div>
                         <span class="badge badge-type {{ 'bg-success' if t.type=='income' else 'bg-danger' }}">
                             {{ 'Pemasukan' if t.type=='income' else 'Pengeluaran' }}
@@ -146,8 +152,8 @@
                             <i class="bi bi-three-dots"></i>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#editModal{{ t.id }}"><i class="bi bi-pencil me-2"></i>Edit</button></li>
-                            <li><button class="dropdown-item text-danger delete-confirm" type="button" data-delete-url="{{ url_for('delete_transaction', id=t.id) }}"><i class="bi bi-trash me-2"></i>Hapus</button></li>
+                            <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#editModal{{ t.id }}"><i class="bi bi-pencil me-2"></i>{{ tr('Edit') }}</button></li>
+                            <li><form action="{{ url_for('delete_transaction', id=t.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="dropdown-item text-danger delete-confirm" type="submit"><i class="bi bi-trash me-2"></i>{{ tr('Hapus') }}</button></form></li>
                         </ul>
                     </div>
                 </div>
@@ -157,8 +163,8 @@
             <div class="empty-state empty-state-mobile">
                 <div>
                     <i class="bi bi-inbox d-block mb-2"></i>
-                    <div class="empty-state-title">Tidak ada transaksi</div>
-                    <div class="empty-state-subtitle">Coba ubah filter atau tambahkan transaksi baru.</div>
+                    <div class="empty-state-title">{{ tr('Tidak ada transaksi') }}</div>
+                    <div class="empty-state-subtitle">{{ tr('Coba ubah filter atau tambahkan transaksi baru.') }}</div>
                 </div>
             </div>
             {% endif %}
@@ -173,7 +179,7 @@
             <div class="report-preview-header">
                 <div>
                     <h5 class="mb-1" id="reportPreviewTitle"><i class="bi bi-eye me-2"></i>Preview Report</h5>
-                    <div class="report-preview-subtitle">Data transaksi sesuai filter aktif</div>
+                    <div class="report-preview-subtitle">{{ tr('Data transaksi sesuai filter aktif') }}</div>
                 </div>
                 <button type="button" class="report-preview-close" id="closePreviewModal" aria-label="Close preview">
                     <i class="bi bi-x-lg"></i>
@@ -200,13 +206,13 @@
                     <div class="row g-2 mb-3">
                         <div class="col-12 col-md-4">
                             <div class="preview-summary-box">
-                                <div class="preview-summary-label">Total Pemasukan</div>
+                                <div class="preview-summary-label">{{ tr('Total Pemasukan') }}</div>
                                 <div class="preview-summary-value income" id="previewTotalIncome">Rp 0</div>
                             </div>
                         </div>
                         <div class="col-12 col-md-4">
                             <div class="preview-summary-box">
-                                <div class="preview-summary-label">Total Pengeluaran</div>
+                                <div class="preview-summary-label">{{ tr('Total Pengeluaran') }}</div>
                                 <div class="preview-summary-value expense" id="previewTotalExpense">Rp 0</div>
                             </div>
                         </div>
@@ -227,10 +233,10 @@
                         <table class="table table-hover align-middle mb-0 preview-report-table">
                             <thead>
                                 <tr>
-                                    <th>Tanggal</th>
-                                    <th>Deskripsi</th>
-                                    <th>Jumlah</th>
-                                    <th>Kategori</th>
+                                    <th>{{ tr('Tanggal') }}</th>
+                                    <th>{{ tr('Deskripsi') }}</th>
+                                    <th>{{ tr('Jumlah') }}</th>
+                                    <th>{{ tr('Kategori') }}</th>
                                 </tr>
                             </thead>
                             <tbody id="previewTableBody">
@@ -251,10 +257,10 @@
             </div>
             <div class="report-preview-footer">
                 <a href="{{ url_for('export_excel') }}" class="btn btn-success" id="previewExportExcel">
-                    <i class="bi bi-file-excel"></i> Export Excel
+                    <i class="bi bi-file-excel"></i> {{ tr('Export Excel') }}
                 </a>
                 <a href="{{ url_for('export_pdf') }}" class="btn btn-danger" id="previewExportPdf">
-                    <i class="bi bi-file-pdf"></i> Export PDF
+                    <i class="bi bi-file-pdf"></i> {{ tr('Export PDF') }}
                 </a>
             </div>
         </div>
@@ -265,9 +271,9 @@
 {% set query_suffix = '&' ~ pagination_query if pagination_query else '' %}
 <div class="pagination-container" aria-label="Pagination navigation">
     {% if transactions.has_prev %}
-    <a class="btn-nav" href="?page={{ transactions.prev_num }}{{ query_suffix }}">‹ Sebelumnya</a>
+    <a class="btn-nav" href="?page={{ transactions.prev_num }}{{ query_suffix }}">{{ tr('‹ Sebelumnya') }}</a>
     {% else %}
-    <span class="btn-nav disabled" aria-disabled="true">‹ Sebelumnya</span>
+    <span class="btn-nav disabled" aria-disabled="true">{{ tr('‹ Sebelumnya') }}</span>
     {% endif %}
 
     <div class="pagination-numbers">
@@ -283,9 +289,9 @@
     </div>
 
     {% if transactions.has_next %}
-    <a class="btn-nav" href="?page={{ transactions.next_num }}{{ query_suffix }}">Selanjutnya ›</a>
+    <a class="btn-nav" href="?page={{ transactions.next_num }}{{ query_suffix }}">{{ tr('Selanjutnya ›') }}</a>
     {% else %}
-    <span class="btn-nav disabled" aria-disabled="true">Selanjutnya ›</span>
+    <span class="btn-nav disabled" aria-disabled="true">{{ tr('Selanjutnya ›') }}</span>
     {% endif %}
 </div>
 {% endif %}
@@ -296,17 +302,18 @@
     <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
         <div class="modal-content">
             <div class="modal-header bg-warning text-white">
-                <h5 class="modal-title" id="editModalLabel{{ t.id }}"><i class="bi bi-pencil-square"></i> Edit Transaksi</h5>
+                <h5 class="modal-title" id="editModalLabel{{ t.id }}"><i class="bi bi-pencil-square"></i> {{ tr('Edit Transaksi') }}</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form action="{{ url_for('edit_transaction', id=t.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label for="date{{ t.id }}" class="form-label fw-semibold">Tanggal & Waktu</label>
+                        <label for="date{{ t.id }}" class="form-label fw-semibold">{{ tr('Tanggal & Waktu') }}</label>
                         <input type="datetime-local" class="form-control" id="date{{ t.id }}" name="date" value="{{ to_wib(t.date).strftime('%Y-%m-%dT%H:%M') }}" required>
                     </div>
                     <div class="mb-3">
-                        <label for="amount_display{{ t.id }}" class="form-label fw-semibold">Jumlah (Rp)</label>
+                        <label for="amount_display{{ t.id }}" class="form-label fw-semibold">{{ tr('Jumlah (Rp)') }}</label>
                         <div class="input-group">
                             <span class="input-group-text">Rp</span>
                             <input type="hidden" name="amount" value="{{ t.amount|int }}">
@@ -314,21 +321,21 @@
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label for="description{{ t.id }}" class="form-label fw-semibold">Deskripsi</label>
+                        <label for="description{{ t.id }}" class="form-label fw-semibold">{{ tr('Deskripsi') }}</label>
                         <input type="text" class="form-control" id="description{{ t.id }}" name="description" value="{{ t.description }}">
                     </div>
                     <div class="row">
                         <div class="col-6 mb-3">
-                            <label for="type{{ t.id }}" class="form-label fw-semibold">Tipe</label>
+                            <label for="type{{ t.id }}" class="form-label fw-semibold">{{ tr('Tipe') }}</label>
                             <select class="form-select" id="type{{ t.id }}" name="type" required>
-                                <option value="income" {% if t.type=='income' %}selected{% endif %}>Pemasukan</option>
-                                <option value="expense" {% if t.type=='expense' %}selected{% endif %}>Pengeluaran</option>
+                                <option value="income" {% if t.type=='income' %}selected{% endif %}>{{ tr('Pemasukan') }}</option>
+                                <option value="expense" {% if t.type=='expense' %}selected{% endif %}>{{ tr('Pengeluaran') }}</option>
                             </select>
                         </div>
                         <div class="col-6 mb-3">
-                            <label for="category_id{{ t.id }}" class="form-label fw-semibold">Kategori</label>
+                            <label for="category_id{{ t.id }}" class="form-label fw-semibold">{{ tr('Kategori') }}</label>
                             <select class="form-select" id="category_id{{ t.id }}" name="category_id" required>
-                                <option value="">Pilih</option>
+                                <option value="">{{ tr('Pilih') }}</option>
                                 {% for cat in categories %}
                                     <option value="{{ cat.id }}" {% if cat.id == t.category_id %}selected{% endif %}>{{ cat.name }}</option>
                                 {% endfor %}
@@ -336,18 +343,18 @@
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label for="wallet_id{{ t.id }}" class="form-label fw-semibold">Dompet</label>
+                        <label for="wallet_id{{ t.id }}" class="form-label fw-semibold">{{ tr('Dompet') }}</label>
                         <select class="form-select" id="wallet_id{{ t.id }}" name="wallet_id" required>
-                            <option value="">Pilih Dompet</option>
+                            <option value="">{{ tr('Pilih Dompet') }}</option>
                             {% for wallet in wallets %}
-                                <option value="{{ wallet.id }}" {% if wallet.id == t.wallet_id %}selected{% endif %}>{{ wallet.name }} (Rp {{ "{:,.0f}".format(wallet.balance) }})</option>
+                                <option value="{{ wallet.id }}" {% if wallet.id == t.wallet_id %}selected{% endif %}>{{ wallet.name }} (Rp {{ (wallet.balance)|rupiah }})</option>
                             {% endfor %}
                         </select>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-warning"><i class="bi bi-check-lg"></i> Simpan</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ tr('Batal') }}</button>
+                    <button type="submit" class="btn btn-warning"><i class="bi bi-check-lg"></i> {{ tr('Simpan') }}</button>
                 </div>
             </form>
         </div>
@@ -493,10 +500,10 @@
             tableBody.innerHTML = items.map(function (item) {
                 return `
                     <tr>
-                        <td>${item.date}</td>
-                        <td>${item.description}</td>
+                        <td>${escapeHtml(item.date)}</td>
+                        <td>${escapeHtml(item.description)}</td>
                         <td class="${item.type === 'income' ? 'income' : 'expense'}">${formatCurrency(item.amount, item.type)}</td>
-                        <td>${item.category}</td>
+                        <td>${escapeHtml(item.category)}</td>
                     </tr>
                 `;
             }).join('');

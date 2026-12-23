@@ -79,6 +79,7 @@ def delete_wallet(wallet, user_id):
     if wallet.transactions:
         raise ValueError('Dompet memiliki transaksi, tidak dapat dihapus')
 
+    SharedWallet.query.filter_by(wallet_id=wallet.id).delete()
     db.session.delete(wallet)
     db.session.commit()
 

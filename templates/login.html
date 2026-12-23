@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Finance App">
     
-    <title>Login - Finance App</title>
+    <title>{{ tr('Login') }} - Finance App</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
     <style>
@@ -39,6 +39,23 @@
             background: var(--card-bg);
             color: var(--text);
         }
+        .lang-toggle {
+            position: fixed;
+            top: 14px;
+            right: 62px;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 12px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+            font-size: 0.85rem;
+            z-index: 10;
+        }
+        .lang-toggle a { color: #fff; text-decoration: none; }
+        .lang-toggle a.active { font-weight: 700; text-decoration: underline; }
         .theme-toggle-btn {
             position: fixed;
             top: 14px;
@@ -72,6 +89,7 @@
     </script>
 </head>
 <body>
+    <span class="lang-toggle"><a href="{{ url_for('set_language', lang='id') }}" class="{% if lang == 'id' %}active{% endif %}">ID</a><span class="opacity-50">|</span><a href="{{ url_for('set_language', lang='en') }}" class="{% if lang == 'en' %}active{% endif %}">EN</a></span>
     <button type="button" class="theme-toggle-btn" id="themeToggle" aria-label="Toggle dark mode"><i class="bi bi-moon-stars-fill"></i></button>
     <div class="container">
         <div class="row justify-content-center">
@@ -81,7 +99,7 @@
                         <h4 class="mb-0">Finance App</h4>
                     </div>
                     <div class="card-body p-4">
-                        <h5 class="text-center mb-4">Login</h5>
+                        <h5 class="text-center mb-4">{{ tr('Login') }}</h5>
                         {% with messages = get_flashed_messages() %}
                             {% if messages %}
                                 <div class="alert alert-danger">
@@ -90,22 +108,23 @@
                             {% endif %}
                         {% endwith %}
                         <form method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <div class="mb-3">
-                                <label for="username" class="form-label">Username</label>
+                                <label for="username" class="form-label">{{ tr('Username') }}</label>
                                 <input type="text" class="form-control" id="username" name="username" required>
                             </div>
                             <div class="mb-3">
-                                <label for="password" class="form-label">Password</label>
+                                <label for="password" class="form-label">{{ tr('Password') }}</label>
                                 <input type="password" class="form-control" id="password" name="password" required>
                             </div>
                             <div class="mb-3 form-check">
                                 <input type="checkbox" class="form-check-input" id="remember" name="remember">
-                                <label class="form-check-label" for="remember">Ingat saya</label>
+                                <label class="form-check-label" for="remember">{{ tr('Ingat saya') }}</label>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100">Masuk</button>
+                            <button type="submit" class="btn btn-primary w-100">{{ tr('Masuk') }}</button>
                         </form>
                         <p class="text-center mt-3">
-                            Belum punya akun? <a href="{{ url_for('register') }}">Daftar</a>
+                            {{ tr('Belum punya akun?') }} <a href="{{ url_for('register') }}">{{ tr('Daftar') }}</a>
                         </p>
                     </div>
                 </div>
