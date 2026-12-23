@@ -155,16 +155,6 @@
             <a class="{% if request.endpoint == 'profile' %}active{% endif %}" href="{{ url_for('profile') }}"><i class="bi bi-person"></i>{{ tr('Profil') }}</a>
         </nav>
         <div class="sidebar-foot">
-            <div class="sidebar-tools">
-                <span class="sidebar-lang">
-                    <a href="{{ url_for('set_language', lang='id') }}" class="{% if lang == 'id' %}active{% endif %}">ID</a>
-                    <span class="opacity-50">|</span>
-                    <a href="{{ url_for('set_language', lang='en') }}" class="{% if lang == 'en' %}active{% endif %}">EN</a>
-                </span>
-                <button type="button" class="sidebar-theme" data-theme-toggle aria-label="Toggle dark mode" title="Ubah tema">
-                    <i class="bi bi-moon-stars-fill"></i>
-                </button>
-            </div>
             <div class="sidebar-user">
                 <span class="sidebar-avatar"><i class="bi bi-person"></i></span>
                 <span class="sidebar-username">{{ current_user.username }}</span>
