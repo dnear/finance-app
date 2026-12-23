@@ -170,7 +170,7 @@
                 <span class="sidebar-username">{{ current_user.username }}</span>
                 <form action="{{ url_for('logout') }}" method="post" class="ms-auto">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="sidebar-logout" title="{{ tr('Logout') }}" aria-label="{{ tr('Logout') }}"><i class="bi bi-box-arrow-right"></i></button>
+                    <button type="submit" class="sidebar-logout" title="{{ tr('Logout') }}" aria-label="{{ tr('Logout') }}"><i class="bi bi-box-arrow-right"></i><span>{{ tr('Logout') }}</span></button>
                 </form>
             </div>
         </div>
