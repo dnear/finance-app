@@ -9,6 +9,21 @@ SUPPORTED_LANGS = ('id', 'en')
 DEFAULT_LANG = 'id'
 
 TRANSLATIONS = {
+    'Pratinjau Laporan': 'Report Preview',
+    'Selisih': 'Difference',
+    'hari': 'day',
+    'Upload file backup JSON (format baru, lengkap dengan dompet, kategori, dan anggaran) atau CSV backup lama. Transaksi duplikat otomatis dilewati, jadi aman mengimpor file yang sama dua kali.': 'Upload a JSON backup (new format, including wallets, categories, and budgets) or a legacy CSV backup. Duplicate transactions are skipped automatically, so importing the same file twice is safe.',
+    'Pilih File Backup': 'Choose Backup File',
+    'Belum ada transaksi': 'No transactions yet',
+    'Menyimpan...': 'Saving...',
+    'Memproses...': 'Processing...',
+    'terpakai': 'used',
+    'Sekarang': 'Now',
+    'Tunai': 'Cash',
+    'Sisa per hari': 'Left per day',
+    'hari lagi': 'days left',
+    'Ringkasan hasil filter': 'Filtered totals',
+    'transaksi': 'transactions',
     # Navigasi & umum
     'Dashboard': 'Dashboard',
     'Transaksi': 'Transactions',

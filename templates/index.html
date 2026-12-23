@@ -159,7 +159,7 @@
                         <label for="trend-year-filter" class="filter-label">{{ tr('Tahun') }}</label>
                         <select id="trend-year-filter" name="trend_year" class="chart-filter trend-select">
                             {% for y in range(2023, 2031) %}
-                                <option value="{{ y }}" {% if y == trend_year %}selected{% endif %}>{{ y }}{% if y == now_wib().year %} • Sekarang{% endif %}</option>
+                                <option value="{{ y }}" {% if y == trend_year %}selected{% endif %}>{{ y }}{% if y == now_wib().year %} • {{ tr('Sekarang') }}{% endif %}</option>
                             {% endfor %}
                         </select>
                     </form>
@@ -203,7 +203,7 @@
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="6" class="text-center py-4">Belum ada transaksi</td>
+                                <td colspan="6" class="text-center py-4">{{ tr('Belum ada transaksi') }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>

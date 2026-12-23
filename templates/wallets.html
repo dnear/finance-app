@@ -24,7 +24,7 @@
                     <div class="mb-3">
                         <label for="type" class="form-label fw-semibold">{{ tr('Tipe') }}</label>
                         <select class="form-select" id="type" name="type" required>
-                            <option value="cash">{{ tr('Cash') }}</option>
+                            <option value="cash">{{ tr('Tunai') }}</option>
                             <option value="digital">{{ tr('Digital') }}</option>
                         </select>
                     </div>
@@ -86,7 +86,7 @@
                     <div class="wallet-icon"><i class="bi {% if wallet.type == 'cash' %}bi-cash-stack{% else %}bi-phone{% endif %}"></i></div>
                     <div class="wallet-meta">
                         <div class="wallet-name">{{ wallet.name }}</div>
-                        <div class="wallet-sub"><span class="badge wallet-badge">{% if wallet.type == 'cash' %}{{ tr('Cash') }}{% else %}{{ tr('Digital') }}{% endif %}</span>
+                        <div class="wallet-sub"><span class="badge wallet-badge">{% if wallet.type == 'cash' %}{{ tr('Tunai') }}{% else %}{{ tr('Digital') }}{% endif %}</span>
                         <span class="wallet-balance">Rp {{ (wallet.balance)|rupiah }}</span></div>
                     </div>
                     <div class="wallet-actions">
@@ -182,7 +182,7 @@
                     <div class="mb-3">
                         <label for="edit_type{{ wallet.id }}" class="form-label fw-semibold">{{ tr('Tipe') }}</label>
                         <select class="form-select" id="edit_type{{ wallet.id }}" name="type" required>
-                            <option value="cash" {% if wallet.type == 'cash' %}selected{% endif %}>{{ tr('Cash') }}</option>
+                            <option value="cash" {% if wallet.type == 'cash' %}selected{% endif %}>{{ tr('Tunai') }}</option>
                             <option value="digital" {% if wallet.type == 'digital' %}selected{% endif %}>{{ tr('Digital') }}</option>
                         </select>
                     </div>

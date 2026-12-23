@@ -71,7 +71,7 @@
                                     <div class="progress" style="height: 8px;">
                                         <div class="progress-bar {% if persentase > 100 %}bg-danger{% elif persentase > 80 %}bg-warning{% else %}bg-success{% endif %}" role="progressbar" style="width: {{ [persentase, 100]|min }}%" aria-valuenow="{{ persentase }}" aria-valuemin="0" aria-valuemax="100"></div>
                                     </div>
-                                    <small class="text-muted">{{ "%.0f"|format(persentase) }}% terpakai</small>
+                                    <small class="text-muted">{{ "%.0f"|format(persentase) }}% {{ tr('terpakai') }}</small>
                                 </div>
                             </td>
                             <td class="hide-mobile"><strong>Rp {{ (budget.amount)|rupiah }}</strong></td>
@@ -82,8 +82,11 @@
                             </td>
                             <td>
                                 <span class="{% if budget.amount - terpakai < 0 %}text-danger fw-bold{% else %}text-success{% endif %}">
-                                    Rp {{ ([budget.amount - terpakai, 0]|max)|rupiah }}
+                                    Rp {{ (budget.amount - terpakai)|rupiah }}
                                 </span>
+                                {% if item.days_left > 0 and budget.amount - terpakai > 0 %}
+                                <div style="white-space:normal"><small class="text-muted">Rp {{ item.per_day|rupiah }}/{{ tr('hari') }} · {{ item.days_left }} {{ tr('hari lagi') }}</small></div>
+                                {% endif %}
                             </td>
                             <td class="hide-mobile">
                                 <div class="progress" style="height: 20px;">

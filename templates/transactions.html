@@ -82,6 +82,12 @@
             </div>
         </div>
         {% endif %}
+        <div class="d-flex flex-wrap gap-3 mb-3 px-1" aria-label="{{ tr('Ringkasan hasil filter') }}">
+            <span>{{ tr('Pemasukan') }}: <strong class="text-success">Rp {{ filter_totals.total_income|rupiah }}</strong></span>
+            <span>{{ tr('Pengeluaran') }}: <strong class="text-danger">Rp {{ filter_totals.total_expense|rupiah }}</strong></span>
+            <span>{{ tr('Selisih') }}: <strong>Rp {{ filter_totals.net_total|rupiah }}</strong></span>
+            <span class="text-muted">{{ filter_count }} {{ tr('transaksi') }}</span>
+        </div>
         <div class="table-responsive d-none d-md-block">
             <table class="table table-hover align-middle mb-0">
                 <thead>
@@ -178,7 +184,7 @@
         <div class="report-preview-panel">
             <div class="report-preview-header">
                 <div>
-                    <h5 class="mb-1" id="reportPreviewTitle"><i class="bi bi-eye me-2"></i>Preview Report</h5>
+                    <h5 class="mb-1" id="reportPreviewTitle"><i class="bi bi-eye me-2"></i>{{ tr('Pratinjau Laporan') }}</h5>
                     <div class="report-preview-subtitle">{{ tr('Data transaksi sesuai filter aktif') }}</div>
                 </div>
                 <button type="button" class="report-preview-close" id="closePreviewModal" aria-label="Close preview">
@@ -218,14 +224,14 @@
                         </div>
                         <div class="col-12 col-md-4">
                             <div class="preview-summary-box">
-                                <div class="preview-summary-label">Balance</div>
+                                <div class="preview-summary-label">{{ tr('Saldo') }}</div>
                                 <div class="preview-summary-value" id="previewBalance">Rp 0</div>
                             </div>
                         </div>
                     </div>
 
                     <div class="preview-chart-card" id="previewChartCard">
-                        <div class="preview-chart-title">Income vs Expense</div>
+                        <div class="preview-chart-title">{{ tr('Pemasukan') }} vs {{ tr('Pengeluaran') }}</div>
                         <div class="preview-chart-bars" id="previewChartBars" aria-live="polite"></div>
                     </div>
 
