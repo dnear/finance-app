@@ -135,50 +135,46 @@
         </div>
     </div>
 
-    <!-- Desktop Bottom Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-bottom d-none d-lg-flex">
-        <div class="container-fluid justify-content-around">
-            <a class="nav-link text-center {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
-                <i class="bi bi-house-door d-block"></i>
-                <small>{{ tr('Dashboard') }}</small>
-            </a>
-            <a class="nav-link text-center {% if request.endpoint == 'transactions' %}active{% endif %}" href="{{ url_for('transactions') }}">
-                <i class="bi bi-list d-block"></i>
-                <small>{{ tr('Transaksi') }}</small>
-            </a>
-            <a class="nav-link text-center {% if request.endpoint == 'categories' %}active{% endif %}" href="{{ url_for('categories') }}">
-                <i class="bi bi-tags d-block"></i>
-                <small>{{ tr('Kategori') }}</small>
-            </a>
-            <a class="nav-link text-center {% if request.endpoint == 'wallets' %}active{% endif %}" href="{{ url_for('wallets') }}">
-                <i class="bi bi-wallet2 d-block"></i>
-                <small>{{ tr('Dompet') }}</small>
-            </a>
-            <a class="nav-link text-center {% if request.endpoint == 'budgets' %}active{% endif %}" href="{{ url_for('budgets') }}">
-                <i class="bi bi-pie-chart d-block"></i>
-                <small>{{ tr('Anggaran') }}</small>
-            </a>
-            <a class="nav-link text-center {% if request.endpoint == 'reports' %}active{% endif %}" href="{{ url_for('reports') }}">
-                <i class="bi bi-file-earmark-text d-block"></i>
-                <small>{{ tr('Laporan') }}</small>
-            </a>
-            <a class="nav-link text-center {% if request.endpoint == 'transfer' %}active{% endif %}" href="{{ url_for('transfer') }}">
-                <i class="bi bi-arrow-left-right d-block"></i>
-                <small>{{ tr('Transfer') }}</small>
-            </a>
-            <div class="nav-link text-center dropdown">
-                <a class="dropdown-toggle text-white text-decoration-none" href="#" id="userDropdownBottom" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="bi bi-person-circle d-block"></i>
-                    <small>{{ current_user.username }}</small>
-                </a>
-                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdownBottom">
-                    <li><a class="dropdown-item" href="{{ url_for('profile') }}"><i class="bi bi-person"></i> {{ tr('Profil') }}</a></li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li><form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> {{ tr('Logout') }}</button></form></li>
-                </ul>
+    <!-- Sidebar Desktop -->
+    <aside class="sidebar">
+        <a class="sidebar-brand" href="{{ url_for('dashboard') }}">
+            <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="Logo Finance App">
+            <span>Finance App</span>
+        </a>
+        <button type="button" class="btn btn-primary sidebar-add" data-bs-toggle="modal" data-bs-target="#addTransactionModal">
+            <i class="bi bi-plus-lg me-2"></i>{{ tr('Tambah Transaksi') }}
+        </button>
+        <nav class="sidebar-nav">
+            <a class="{% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}"><i class="bi bi-house-door"></i>{{ tr('Dashboard') }}</a>
+            <a class="{% if request.endpoint == 'transactions' %}active{% endif %}" href="{{ url_for('transactions') }}"><i class="bi bi-list-ul"></i>{{ tr('Transaksi') }}</a>
+            <a class="{% if request.endpoint == 'categories' %}active{% endif %}" href="{{ url_for('categories') }}"><i class="bi bi-tags"></i>{{ tr('Kategori') }}</a>
+            <a class="{% if request.endpoint == 'wallets' %}active{% endif %}" href="{{ url_for('wallets') }}"><i class="bi bi-wallet2"></i>{{ tr('Dompet') }}</a>
+            <a class="{% if request.endpoint == 'budgets' %}active{% endif %}" href="{{ url_for('budgets') }}"><i class="bi bi-pie-chart"></i>{{ tr('Anggaran') }}</a>
+            <a class="{% if request.endpoint == 'reports' %}active{% endif %}" href="{{ url_for('reports') }}"><i class="bi bi-file-earmark-text"></i>{{ tr('Laporan') }}</a>
+            <a class="{% if request.endpoint == 'transfer' %}active{% endif %}" href="{{ url_for('transfer') }}"><i class="bi bi-arrow-left-right"></i>{{ tr('Transfer') }}</a>
+            <a class="{% if request.endpoint == 'profile' %}active{% endif %}" href="{{ url_for('profile') }}"><i class="bi bi-person"></i>{{ tr('Profil') }}</a>
+        </nav>
+        <div class="sidebar-foot">
+            <div class="sidebar-tools">
+                <span class="sidebar-lang">
+                    <a href="{{ url_for('set_language', lang='id') }}" class="{% if lang == 'id' %}active{% endif %}">ID</a>
+                    <span class="opacity-50">|</span>
+                    <a href="{{ url_for('set_language', lang='en') }}" class="{% if lang == 'en' %}active{% endif %}">EN</a>
+                </span>
+                <button type="button" class="sidebar-theme" data-theme-toggle aria-label="Toggle dark mode" title="Ubah tema">
+                    <i class="bi bi-moon-stars-fill"></i>
+                </button>
+            </div>
+            <div class="sidebar-user">
+                <span class="sidebar-avatar"><i class="bi bi-person"></i></span>
+                <span class="sidebar-username">{{ current_user.username }}</span>
+                <form action="{{ url_for('logout') }}" method="post" class="ms-auto">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="sidebar-logout" title="{{ tr('Logout') }}" aria-label="{{ tr('Logout') }}"><i class="bi bi-box-arrow-right"></i></button>
+                </form>
             </div>
         </div>
-    </nav>
+    </aside>
 
     <!-- Floating Action Button dengan animasi -->
     <a href="#" class="floating-btn" data-bs-toggle="modal" data-bs-target="#addTransactionModal" title="{{ tr('Tambah Transaksi') }}">

@@ -125,8 +125,8 @@
     </div>
 </div>
 
-<div class="row mt-4 g-3">
-    <div class="col-12 col-lg-6">
+<div class="row mt-4 g-3 dash-row2">
+    <div class="col-12 col-lg-6 dash-compare">
         <div class="card h-100">
             <div class="card-header bg-transparent">
                 <div class="header-row">
@@ -147,7 +147,7 @@
             </div>
         </div>
     </div>
-    <div class="col-12">
+    <div class="col-12 dash-trend">
         <div class="card h-100">
             <div class="card-header bg-transparent">
                 <div class="header-row">
@@ -172,8 +172,8 @@
             </div>
         </div>
     </div>
-    <div class="col-12 col-lg-6">
-        <div class="card">
+    <div class="col-12 col-lg-6 dash-recent">
+        <div class="card h-100">
             <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
                 <span><i class="bi bi-clock-history me-2"></i> {{ tr('Transaksi Terbaru') }}</span>
                 <a href="{{ url_for('transactions') }}" class="btn btn-sm btn-primary">{{ tr('Lihat Semua') }} <i class="bi bi-arrow-right"></i></a>
