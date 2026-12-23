@@ -445,6 +445,23 @@ def configure_service_worker(response):
     if request.path == '/static/js/sw.js':
         response.headers['Service-Worker-Allowed'] = '/'
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    elif request.path.startswith('/static/') and not request.path.startswith('/static/uploads/'):
+        response.headers['Cache-Control'] = 'public, max-age=86400'
+    # Kompresi gzip untuk HTML/CSS/JS/JSON (penting lewat Funnel)
+    if (response.status_code == 200 and not response.direct_passthrough
+            and 'gzip' in request.headers.get('Accept-Encoding', '')
+            and response.mimetype in ('text/html', 'text/css', 'application/javascript',
+                                      'text/javascript', 'application/json')
+            and 'Content-Encoding' not in response.headers):
+        data = response.get_data()
+        if len(data) > 1024:
+            import gzip as _gzip
+            compressed = _gzip.compress(data, compresslevel=6)
+            if len(compressed) < len(data):
+                response.set_data(compressed)
+                response.headers['Content-Encoding'] = 'gzip'
+                response.headers['Content-Length'] = str(len(compressed))
+                response.headers['Vary'] = 'Accept-Encoding, Cookie'
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'same-origin')
@@ -679,8 +696,17 @@ def transactions():
     }
 
     query = get_filtered_transactions(current_user.id, filters)
-    filter_totals = calculate_transaction_totals(query.all())
-    filter_count = query.count()
+    agg = query.with_entities(
+        db.func.count(Transaction.id),
+        db.func.sum(db.case((Transaction.type == 'income', Transaction.amount), else_=0)),
+        db.func.sum(db.case((Transaction.type == 'expense', Transaction.amount), else_=0)),
+    ).first()
+    filter_count = agg[0] or 0
+    filter_totals = {
+        'total_income': float(agg[1] or 0),
+        'total_expense': float(agg[2] or 0),
+        'net_total': float((agg[1] or 0) - (agg[2] or 0)),
+    }
     trans = query.order_by(Transaction.date.desc()).paginate(
         page=page,
         per_page=per_page,
@@ -1104,12 +1130,16 @@ def reports():
     end_raw = request.args.get('end_date') or now.strftime('%Y-%m-%d')
     filters = {'start_date': start_raw, 'end_date': end_raw}
     query = get_filtered_transactions(current_user.id, filters)
-    all_filtered = query.order_by(Transaction.date.desc()).all()
-    totals = calculate_transaction_totals(all_filtered)
+    agg = query.with_entities(
+        db.func.count(Transaction.id),
+        db.func.sum(db.case((Transaction.type == 'income', Transaction.amount), else_=0)),
+        db.func.sum(db.case((Transaction.type == 'expense', Transaction.amount), else_=0)),
+    ).first()
+    totals = {'total_income': float(agg[1] or 0), 'total_expense': float(agg[2] or 0)}
     return render_template(
         'reports.html',
-        report_transactions=all_filtered[:100],
-        report_total=len(all_filtered),
+        report_transactions=query.order_by(Transaction.date.desc()).limit(100).all(),
+        report_total=agg[0] or 0,
         report_income=totals['total_income'],
         report_expense=totals['total_expense'],
         start_date=start_raw, end_date=end_raw,

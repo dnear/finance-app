@@ -268,17 +268,21 @@ function initializeLoadingUX() {
 }
 
 function initializeGlobalSkeletonLoading() {
-    window.addEventListener('load', function () {
-        setTimeout(function () {
-            document.querySelectorAll("[id^='skeleton']").forEach(function (element) {
-                element.style.display = 'none';
-            });
-
-            document.querySelectorAll("[id$='content']").forEach(function (element) {
-                element.style.display = '';
-            });
-        }, 300);
-    });
+    // Konten tampil begitu DOM siap; tidak menunggu CDN/font/grafik selesai
+    // dimuat dan tanpa jeda buatan, supaya halaman terasa ringan.
+    function reveal() {
+        document.querySelectorAll("[id^='skeleton']").forEach(function (element) {
+            element.style.display = 'none';
+        });
+        document.querySelectorAll("[id$='content']").forEach(function (element) {
+            element.style.display = '';
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', reveal);
+    } else {
+        reveal();
+    }
 }
 
 function initializePaginationUX() {
