@@ -158,11 +158,11 @@
             <div class="sidebar-user">
                 <span class="sidebar-avatar"><i class="bi bi-person"></i></span>
                 <span class="sidebar-username">{{ current_user.username }}</span>
+                <form action="{{ url_for('logout') }}" method="post" class="ms-auto">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="sidebar-logout" title="{{ tr('Logout') }}" aria-label="{{ tr('Logout') }}"><i class="bi bi-power"></i></button>
+                </form>
             </div>
-            <form action="{{ url_for('logout') }}" method="post" class="sidebar-logout-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="sidebar-logout" title="{{ tr('Logout') }}" aria-label="{{ tr('Logout') }}"><i class="bi bi-power"></i></button>
-            </form>
         </div>
     </aside>
 
