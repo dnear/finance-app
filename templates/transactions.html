@@ -82,12 +82,6 @@
             </div>
         </div>
         {% endif %}
-        <div class="d-flex flex-wrap gap-3 mb-3 px-1" aria-label="{{ tr('Ringkasan hasil filter') }}">
-            <span>{{ tr('Pemasukan') }}: <strong class="text-success">Rp {{ filter_totals.total_income|rupiah }}</strong></span>
-            <span>{{ tr('Pengeluaran') }}: <strong class="text-danger">Rp {{ filter_totals.total_expense|rupiah }}</strong></span>
-            <span>{{ tr('Selisih') }}: <strong>Rp {{ filter_totals.net_total|rupiah }}</strong></span>
-            <span class="text-muted">{{ filter_count }} {{ tr('transaksi') }}</span>
-        </div>
         <div class="table-responsive d-none d-md-block">
             <table class="table table-hover align-middle mb-0">
                 <thead>

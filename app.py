@@ -726,17 +726,6 @@ def transactions():
     }
 
     query = get_filtered_transactions(current_user.id, filters)
-    agg = query.with_entities(
-        db.func.count(Transaction.id),
-        db.func.sum(db.case((Transaction.type == 'income', Transaction.amount), else_=0)),
-        db.func.sum(db.case((Transaction.type == 'expense', Transaction.amount), else_=0)),
-    ).first()
-    filter_count = agg[0] or 0
-    filter_totals = {
-        'total_income': float(agg[1] or 0),
-        'total_expense': float(agg[2] or 0),
-        'net_total': float((agg[1] or 0) - (agg[2] or 0)),
-    }
     trans = query.order_by(Transaction.date.desc()).paginate(
         page=page,
         per_page=per_page,
@@ -764,8 +753,7 @@ def transactions():
     return render_template('transactions.html', transactions=trans, categories=categories, wallets=all_wallets,
                            category_filter=category_filter, wallet_filter=wallet_filter,
                            start_date=start_date, end_date=end_date, type_filter=type_filter, search=search,
-                           per_page=per_page, pagination_query=pagination_query,
-                           filter_totals=filter_totals, filter_count=filter_count)
+                           per_page=per_page, pagination_query=pagination_query)
 
 
 @app.route('/report/preview')
