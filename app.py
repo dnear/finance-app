@@ -1097,45 +1097,6 @@ def income_expense_line():
         expenses.append(float(exp))
     return jsonify({'labels': labels, 'income': incomes, 'expense': expenses})
 
-@app.route('/api/budget-realization')
-@login_required
-def budget_realization():
-    today = date.today()
-
-    budgets = Budget.query.filter_by(user_id=current_user.id).order_by(Budget.start_date.desc(), Budget.id.desc()).all()
-
-    active_budget = None
-    for b in budgets:
-        start, end = _get_budget_period(b)
-        if start <= today < end:
-            active_budget = b
-            break
-
-    if not active_budget and budgets:
-        active_budget = budgets[0]
-
-    print("ACTIVE BUDGET:", active_budget.id if active_budget else None)
-
-    labels = []
-    budget_vals = []
-    real_vals = []
-
-    if active_budget:
-        start_date, end_date = _get_budget_period(active_budget)
-        transactions = Transaction.query.filter(
-            Transaction.user_id == current_user.id,
-            Transaction.category_id == active_budget.category_id,
-            Transaction.date >= start_date,
-            Transaction.date < end_date,
-        ).all()
-
-        total_expense = sum(t.amount for t in transactions if t.type == 'expense')
-        labels.append(active_budget.category.name)
-        budget_vals.append(float(active_budget.amount))
-        real_vals.append(float(total_expense))
-
-    return jsonify({'labels': labels, 'budget': budget_vals, 'real': real_vals})
-
 @app.route('/api/cashflow-data')
 @login_required
 def cashflow_data():
