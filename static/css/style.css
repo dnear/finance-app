@@ -141,7 +141,7 @@ main.container {
     padding-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 1rem);
 }
 .main-content {
-    padding-top: 120px;
+    padding-top: calc(var(--top-nav-height) + var(--safe-area-top) + 18px);
     box-sizing: border-box;
 }
 
@@ -1680,7 +1680,12 @@ body {
 
 /* Header ringkas di HP kecil */
 @media (max-width: 575.98px) {
-    .header { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+    .header {
+        min-height: calc(54px + var(--safe-area-top));
+        padding-top: calc(var(--safe-area-top) + 0.35rem);
+        padding-bottom: 0.35rem;
+    }
+    .main-content { padding-top: calc(54px + var(--safe-area-top) + 16px); }
     .header .navbar-brand { font-size: 1rem; }
     .brand-logo { width: 28px; height: 28px; border-radius: 8px; vertical-align: -7px; }
     .header-username { display: none; }
