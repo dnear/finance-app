@@ -40,7 +40,7 @@
                 <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="Logo Finance App" class="brand-logo"> Finance App
             </a>
             <div class="navbar-text text-white ms-auto d-flex align-items-center">
-                {{ current_user.username }}
+                <span class="header-username">{{ current_user.username }}</span>
                 <span class="ms-3 small">
                     <a href="{{ url_for('set_language', lang='id') }}" class="text-white text-decoration-none{% if lang == 'id' %} fw-bold text-decoration-underline{% endif %}">ID</a>
                     <span class="opacity-50">|</span>
