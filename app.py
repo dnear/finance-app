@@ -448,6 +448,8 @@ def assetlinks():
         mimetype='application/json'
     )
 
+_STATIC_GZIP_CACHE = {}
+
 @app.after_request
 def configure_service_worker(response):
     if request.path == '/static/js/sw.js':
@@ -455,6 +457,26 @@ def configure_service_worker(response):
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     elif request.path.startswith('/static/') and not request.path.startswith('/static/uploads/'):
         response.headers['Cache-Control'] = 'public, max-age=86400'
+    # File statis CSS/JS: kompres manual (send_file memakai direct_passthrough)
+    if (response.status_code == 200 and request.path.startswith('/static/')
+            and request.path.endswith(('.css', '.js'))
+            and 'gzip' in request.headers.get('Accept-Encoding', '')):
+        import gzip as _gzip
+        fpath = os.path.join(app.root_path, request.path.lstrip('/'))
+        try:
+            mtime = os.path.getmtime(fpath)
+            cached = _STATIC_GZIP_CACHE.get(request.path)
+            if not cached or cached[0] != mtime:
+                with open(fpath, 'rb') as fh:
+                    cached = (mtime, _gzip.compress(fh.read(), compresslevel=6))
+                _STATIC_GZIP_CACHE[request.path] = cached
+            response.direct_passthrough = False
+            response.set_data(cached[1])
+            response.headers['Content-Encoding'] = 'gzip'
+            response.headers['Content-Length'] = str(len(cached[1]))
+            response.headers['Vary'] = 'Accept-Encoding'
+        except OSError:
+            pass
     # Kompresi gzip untuk HTML/CSS/JS/JSON (penting lewat Funnel)
     if (response.status_code == 200 and not response.direct_passthrough
             and 'gzip' in request.headers.get('Accept-Encoding', '')
