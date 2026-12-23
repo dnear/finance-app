@@ -1905,3 +1905,11 @@ button.wallet-action-danger { width: auto; min-width: 38px; padding: 0 12px; fon
     #dashboard-content .dash-compare .card,
     #dashboard-content .dash-category .card { height: 100%; }
 }
+
+/* Teks tombol berwarna harus putih (termasuk yang memakai class form-control) */
+.btn-primary, .btn-success, .btn-danger, .btn-warning, .btn-info,
+.btn-primary:hover, .btn-success:hover, .btn-danger:hover, .btn-warning:hover, .btn-info:hover,
+.btn-primary:focus, .btn-success:focus, .btn-danger:focus, .btn-warning:focus, .btn-info:focus,
+.btn-primary:active, .btn-success:active, .btn-danger:active, .btn-warning:active, .btn-info:active {
+    color: #fff !important;
+}
