@@ -123,7 +123,10 @@
                     <i class="bi bi-tags"></i> {{ tr('Kategori') }}
                 </a>
                 <a class="btn btn-outline-primary {% if request.endpoint == 'budgets' %}active{% endif %}" href="{{ url_for('budgets') }}">
-                    <i class="bi bi-pie-chart"></i> {{ tr('Anggaran') }}
+                    <i class="bi bi-pie-chart"></i> {{ tr('Anggaran') }}{% if recurring_due_count %} <span class="badge bg-danger">{{ recurring_due_count }}</span>{% endif %}
+                </a>
+                <a class="btn btn-outline-primary {% if request.endpoint == 'recurring' %}active{% endif %}" href="{{ url_for('recurring') }}">
+                    <i class="bi bi-arrow-repeat"></i> {{ tr('Berulang') }}{% if recurring_due_count %} <span class="badge bg-danger">{{ recurring_due_count }}</span>{% endif %}
                 </a>
                 <a class="btn btn-outline-primary {% if request.endpoint == 'reports' %}active{% endif %}" href="{{ url_for('reports') }}">
                     <i class="bi bi-file-earmark-text"></i> {{ tr('Laporan') }}
@@ -150,6 +153,7 @@
             <a class="{% if request.endpoint == 'categories' %}active{% endif %}" href="{{ url_for('categories') }}"><i class="bi bi-tags"></i>{{ tr('Kategori') }}</a>
             <a class="{% if request.endpoint == 'wallets' %}active{% endif %}" href="{{ url_for('wallets') }}"><i class="bi bi-wallet2"></i>{{ tr('Dompet') }}</a>
             <a class="{% if request.endpoint == 'budgets' %}active{% endif %}" href="{{ url_for('budgets') }}"><i class="bi bi-pie-chart"></i>{{ tr('Anggaran') }}</a>
+            <a class="{% if request.endpoint == 'recurring' %}active{% endif %}" href="{{ url_for('recurring') }}"><i class="bi bi-arrow-repeat"></i>{{ tr('Berulang') }}{% if recurring_due_count %} <span class="badge bg-danger ms-auto">{{ recurring_due_count }}</span>{% endif %}</a>
             <a class="{% if request.endpoint == 'reports' %}active{% endif %}" href="{{ url_for('reports') }}"><i class="bi bi-file-earmark-text"></i>{{ tr('Laporan') }}</a>
             <a class="{% if request.endpoint == 'transfer' %}active{% endif %}" href="{{ url_for('transfer') }}"><i class="bi bi-arrow-left-right"></i>{{ tr('Transfer') }}</a>
             <a class="{% if request.endpoint == 'profile' %}active{% endif %}" href="{{ url_for('profile') }}"><i class="bi bi-person"></i>{{ tr('Profil') }}</a>

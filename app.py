@@ -1,7 +1,7 @@
 from flask import Flask, render_template, redirect, url_for, request, flash, jsonify, send_file, send_from_directory
 from flask_wtf.csrf import CSRFProtect
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
-from models import db, User, Category, Wallet, Transaction, Budget, SharedWallet
+from models import db, User, Category, Wallet, Transaction, Budget, SharedWallet, RecurringTransaction
 from collections import defaultdict
 from datetime import datetime, date
 from dotenv import load_dotenv
@@ -312,7 +312,7 @@ os.makedirs(os.path.join(app.root_path, 'instance'), exist_ok=True)
 # Buat direktori untuk upload foto profil
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 def _run_schema_migrations():
     """Migrasi skema idempoten untuk DB lama (create_all tidak menambah
@@ -337,6 +337,7 @@ def _run_schema_migrations():
         "CREATE INDEX IF NOT EXISTS idx_shared_wallet ON shared_wallet (wallet_id)",
         "CREATE INDEX IF NOT EXISTS idx_shared_with ON shared_wallet (shared_with_id)",
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_shared_pair ON shared_wallet (wallet_id, shared_with_id)",
+        "CREATE INDEX IF NOT EXISTS idx_recurring_user_due ON recurring_transaction (user_id, active, next_due)",
     ):
         try:
             db.session.execute(db.text(stmt))
@@ -578,7 +579,9 @@ def dashboard():
                            trend_labels=dashboard_data['trend_labels'],
                            trend_income=dashboard_data['trend_income_data'],
                            trend_expense=dashboard_data['trend_expense_data'],
-                           smart_insight=smart_insight)
+                           smart_insight=smart_insight,
+                           due_recurring=_due_recurring(current_user.id),
+                           today=normalize_wib_storage(now_wib()).date())
 
 @app.route('/categories')
 @login_required
@@ -871,6 +874,161 @@ def delete_transaction(id):
         logger.error('Transaction delete error', exc_info=True)
         flash(str(exc), 'danger')
     return redirect(url_for('transactions'))
+
+# --- Transaksi berulang + pengingat tagihan ---
+FREQUENCY_LABELS = {'weekly': 'Mingguan', 'monthly': 'Bulanan', 'yearly': 'Tahunan'}
+
+
+def _advance_due(item):
+    """Geser next_due satu periode, menjaga tanggal asal (anchor_day)."""
+    import calendar as _cal
+    d = item.next_due
+    anchor = item.anchor_day or d.day
+    if item.frequency == 'weekly':
+        return d + timedelta(days=7)
+    if item.frequency == 'yearly':
+        year, month = d.year + 1, d.month
+    else:
+        year, month = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    day = min(anchor, _cal.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def _due_recurring(user_id, within_days=3):
+    today = normalize_wib_storage(now_wib()).date()
+    return (RecurringTransaction.query
+            .filter_by(user_id=user_id, active=True)
+            .filter(RecurringTransaction.next_due <= today + timedelta(days=within_days))
+            .order_by(RecurringTransaction.next_due).all())
+
+
+@app.context_processor
+def inject_recurring_due_count():
+    if current_user.is_authenticated:
+        today = normalize_wib_storage(now_wib()).date()
+        count = (RecurringTransaction.query
+                 .filter_by(user_id=current_user.id, active=True)
+                 .filter(RecurringTransaction.next_due <= today).count())
+        return {'recurring_due_count': count}
+    return {'recurring_due_count': 0}
+
+
+def _recurring_form_data():
+    """Validasi form transaksi berulang. Mengembalikan dict atau None (+flash)."""
+    description = (request.form.get('description') or '').strip()
+    type_ = request.form.get('type')
+    frequency = request.form.get('frequency')
+    if not description or len(description) > 200:
+        flash('Nama harus 1-200 karakter', 'danger'); return None
+    if type_ not in ('income', 'expense'):
+        flash('Tipe harus Pemasukan/Pengeluaran', 'danger'); return None
+    if frequency not in FREQUENCY_LABELS:
+        flash('Frekuensi tidak valid', 'danger'); return None
+    try:
+        amount = parse_positive_amount(request.form.get('amount'))
+    except ValueError as e:
+        flash(str(e), 'danger'); return None
+    try:
+        next_due = datetime.strptime(request.form.get('next_due') or '', '%Y-%m-%d').date()
+    except ValueError:
+        flash('Tanggal jatuh tempo tidak valid', 'danger'); return None
+    wallet = Wallet.query.filter_by(id=request.form.get('wallet_id', type=int),
+                                    user_id=current_user.id).first()
+    if not wallet:
+        flash('Dompet tidak ditemukan', 'danger'); return None
+    category = Category.query.filter_by(id=request.form.get('category_id', type=int),
+                                        user_id=current_user.id).first()
+    if not category or category.type != type_:
+        flash('Kategori tidak sesuai tipe transaksi', 'danger'); return None
+    return {'description': description, 'type': type_, 'frequency': frequency,
+            'amount': amount, 'next_due': next_due, 'anchor_day': next_due.day,
+            'wallet_id': wallet.id, 'category_id': category.id}
+
+
+@app.route('/recurring')
+@login_required
+def recurring():
+    items = (RecurringTransaction.query.filter_by(user_id=current_user.id)
+             .order_by(RecurringTransaction.active.desc(), RecurringTransaction.next_due).all())
+    today = normalize_wib_storage(now_wib()).date()
+    return render_template(
+        'recurring.html', items=items, today=today,
+        frequency_labels=FREQUENCY_LABELS,
+        wallets=Wallet.query.filter_by(user_id=current_user.id).order_by(Wallet.name).all(),
+        categories=Category.query.filter_by(user_id=current_user.id).order_by(Category.name).all())
+
+
+@app.route('/recurring/add', methods=['POST'])
+@login_required
+def add_recurring():
+    data = _recurring_form_data()
+    if data:
+        db.session.add(RecurringTransaction(user_id=current_user.id, **data))
+        db.session.commit()
+        flash('Transaksi berulang ditambahkan')
+    return redirect(url_for('recurring'))
+
+
+@app.route('/recurring/edit/<int:id>', methods=['POST'])
+@login_required
+def edit_recurring(id):
+    item = RecurringTransaction.query.filter_by(id=id, user_id=current_user.id).first_or_404()
+    data = _recurring_form_data()
+    if data:
+        for key, value in data.items():
+            setattr(item, key, value)
+        db.session.commit()
+        flash('Transaksi berulang diperbarui')
+    return redirect(url_for('recurring'))
+
+
+@app.route('/recurring/delete/<int:id>', methods=['POST'])
+@login_required
+def delete_recurring(id):
+    item = RecurringTransaction.query.filter_by(id=id, user_id=current_user.id).first_or_404()
+    db.session.delete(item)
+    db.session.commit()
+    flash('Transaksi berulang dihapus')
+    return redirect(url_for('recurring'))
+
+
+@app.route('/recurring/toggle/<int:id>', methods=['POST'])
+@login_required
+def toggle_recurring(id):
+    item = RecurringTransaction.query.filter_by(id=id, user_id=current_user.id).first_or_404()
+    item.active = not item.active
+    db.session.commit()
+    flash('Pengingat diaktifkan' if item.active else 'Pengingat dijeda')
+    return redirect(url_for('recurring'))
+
+
+@app.route('/recurring/post/<int:id>', methods=['POST'])
+@login_required
+def post_recurring(id):
+    """Catat transaksi berulang sekarang, lalu geser jatuh tempo satu periode."""
+    item = RecurringTransaction.query.filter_by(id=id, user_id=current_user.id).first_or_404()
+    try:
+        create_transaction(current_user.id, item.wallet_id, item.amount,
+                           item.category_id, item.description, item.type)
+    except ValueError as e:
+        flash(str(e), 'danger')
+        return redirect(request.referrer or url_for('recurring'))
+    item.last_posted = normalize_wib_storage(now_wib()).date()
+    item.next_due = _advance_due(item)
+    db.session.commit()
+    flash(f"{item.description} tercatat, berikutnya {item.next_due.strftime('%d %b %Y')}")
+    return redirect(request.referrer or url_for('recurring'))
+
+
+@app.route('/recurring/skip/<int:id>', methods=['POST'])
+@login_required
+def skip_recurring(id):
+    item = RecurringTransaction.query.filter_by(id=id, user_id=current_user.id).first_or_404()
+    item.next_due = _advance_due(item)
+    db.session.commit()
+    flash(f"{item.description} dilewati, berikutnya {item.next_due.strftime('%d %b %Y')}")
+    return redirect(request.referrer or url_for('recurring'))
+
 
 @app.route('/budgets')
 @login_required
@@ -1728,6 +1886,7 @@ def backup():
     wallets = Wallet.query.filter_by(user_id=current_user.id).order_by(Wallet.id).all()
     categories = Category.query.filter_by(user_id=current_user.id).order_by(Category.id).all()
     budgets = Budget.query.filter_by(user_id=current_user.id).order_by(Budget.id).all()
+    recurring_items = RecurringTransaction.query.filter_by(user_id=current_user.id).order_by(RecurringTransaction.id).all()
     transactions = visible_transactions_query(current_user.id).order_by(Transaction.date, Transaction.id).all()
 
     wallet_names = {w.id: w.name for w in Wallet.query.all()}
@@ -1757,6 +1916,13 @@ def backup():
             'amount': b.amount,
             'start_date': b.start_date.isoformat() if b.start_date else None,
         } for b in budgets],
+        'recurring': [{
+            'description': r.description, 'amount': r.amount, 'type': r.type,
+            'frequency': r.frequency, 'next_due': r.next_due.isoformat(),
+            'active': bool(r.active),
+            'category': category_map[r.category_id].name if r.category_id in category_map else '',
+            'wallet': wallet_names.get(r.wallet_id, ''),
+        } for r in recurring_items],
         'transactions': [{
             'date': to_wib(t.date).strftime('%Y-%m-%d %H:%M:%S'),
             'amount': t.amount,
@@ -1792,7 +1958,7 @@ def _existing_fingerprints(user_id):
     return counts
 
 
-def _import_transactions(rows, wallet_meta=None, category_meta=None, budget_rows=None):
+def _import_transactions(rows, wallet_meta=None, category_meta=None, budget_rows=None, recurring_rows=None):
     """Impor transaksi anti-duplikat dengan cek saldo. rows: list dict.
     Mengembalikan (imported, skipped_duplicate, errors)."""
     from collections import Counter
@@ -1892,6 +2058,28 @@ def _import_transactions(rows, wallet_meta=None, category_meta=None, budget_rows
         if not exists:
             db.session.add(Budget(user_id=current_user.id, category_id=cat.id, amount=amount,
                                   start_date=start, month=start.month, year=start.year))
+    for rrow in (recurring_rows or []):
+        try:
+            rtype = rrow.get('type') if rrow.get('type') in ('income', 'expense') else (_ for _ in ()).throw(ValueError())
+            freq = rrow.get('frequency') if rrow.get('frequency') in FREQUENCY_LABELS else 'monthly'
+            amount = parse_positive_amount(rrow.get('amount'))
+            next_due = datetime.strptime(str(rrow.get('next_due')), '%Y-%m-%d').date()
+            desc = str(rrow.get('description') or '').strip()[:200]
+            if not desc:
+                continue
+            cat = get_category(str(rrow.get('category') or 'Lainnya').strip()[:100] or 'Lainnya', rtype)
+            wallet = get_wallet(str(rrow.get('wallet') or 'Dompet Utama').strip()[:100] or 'Dompet Utama')
+        except (TypeError, ValueError):
+            continue
+        exists = RecurringTransaction.query.filter_by(
+            user_id=current_user.id, description=desc, amount=amount,
+            next_due=next_due, wallet_id=wallet.id).first()
+        if not exists:
+            db.session.add(RecurringTransaction(
+                user_id=current_user.id, description=desc, amount=amount, type=rtype,
+                frequency=freq, next_due=next_due, anchor_day=next_due.day,
+                active=bool(rrow.get('active', True)),
+                category_id=cat.id, wallet_id=wallet.id))
     db.session.commit()
     return imported, skipped, errors
 
@@ -1905,7 +2093,7 @@ def import_data():
             flash('Tidak ada file yang dipilih')
             return redirect(request.url)
         filename = file.filename.lower()
-        rows, wallet_meta, category_meta, budget_rows, parse_errors = [], [], [], [], []
+        rows, wallet_meta, category_meta, budget_rows, recurring_rows, parse_errors = [], [], [], [], [], []
 
         try:
             raw = file.read()
@@ -1927,6 +2115,7 @@ def import_data():
             wallet_meta = payload.get('wallets') or []
             category_meta = payload.get('categories') or []
             budget_rows = payload.get('budgets') or []
+            recurring_rows = payload.get('recurring') or []
             raw_rows = payload.get('transactions') or []
             if len(raw_rows) > 20000:
                 flash('Terlalu banyak baris (maks 20.000)', 'danger')
@@ -1984,7 +2173,7 @@ def import_data():
             flash('File harus berformat JSON (backup baru) atau CSV (backup lama)', 'danger')
             return redirect(request.url)
 
-        imported, skipped, errors = _import_transactions(rows, wallet_meta, category_meta, budget_rows)
+        imported, skipped, errors = _import_transactions(rows, wallet_meta, category_meta, budget_rows, recurring_rows)
         all_errors = parse_errors + errors
         if imported:
             flash(f'Berhasil mengimpor {imported} transaksi')
