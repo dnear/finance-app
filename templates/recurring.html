@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}{{ tr('Berulang') }}{% endblock %}
+{% block content %}
+<div class="row">
+    <div class="col-md-4 order-2 order-md-1">
+        <div class="card">
+            <div class="card-header bg-primary text-white">{{ tr('Tambah Transaksi Berulang') }}</div>
+            <div class="card-body">
+                <form action="{{ url_for('add_recurring') }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label">{{ tr('Nama') }}</label>
+                        <input type="text" class="form-control" name="description" maxlength="200" placeholder="{{ tr('mis. Listrik, Gaji, Netflix') }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ tr('Tipe') }}</label>
+                        <select class="form-select" name="type" id="recurring-type">
+                            <option value="expense" selected>{{ tr('Pengeluaran') }}</option>
+                            <option value="income">{{ tr('Pemasukan') }}</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ tr('Jumlah') }}</label>
+                        <div class="input-group">
+                            <span class="input-group-text">Rp</span>
+                            <input type="hidden" name="amount" value="">
+                            <input type="text" class="form-control" name="amount_display" data-rupiah inputmode="numeric" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ tr('Kategori') }}</label>
+                        <select class="form-select" name="category_id" id="recurring-category" required>
+                            <option value="">{{ tr('Pilih Kategori') }}</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat.id }}" data-type="{{ cat.type }}">{{ cat.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ tr('Dompet') }}</label>
+                        <select class="form-select" name="wallet_id" required>
+                            {% for w in wallets %}
+                            <option value="{{ w.id }}">{{ w.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ tr('Frekuensi') }}</label>
+                        <select class="form-select" name="frequency">
+                            <option value="monthly" selected>{{ tr('Bulanan') }}</option>
+                            <option value="weekly">{{ tr('Mingguan') }}</option>
+                            <option value="yearly">{{ tr('Tahunan') }}</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ tr('Jatuh Tempo Berikutnya') }}</label>
+                        <input type="date" class="form-control" name="next_due" value="{{ today.isoformat() }}" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">{{ tr('Simpan') }}</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8 order-1 order-md-2">
+        <div class="card">
+            <div class="card-header bg-primary text-white">{{ tr('Transaksi Berulang') }}</div>
+            <div class="card-body">
+                {% if not items %}
+                <p class="text-muted mb-0">{{ tr('Belum ada transaksi berulang. Tambahkan gaji, tagihan, atau langgananmu di formulir.') }}</p>
+                {% endif %}
+                {% for item in items %}
+                {% set overdue = item.active and item.next_due < today %}
+                {% set due_soon = item.active and not overdue and (item.next_due - today).days <= 3 %}
+                <div class="d-flex flex-wrap align-items-center gap-2 py-3 {% if not loop.last %}border-bottom{% endif %} {% if not item.active %}opacity-50{% endif %}">
+                    <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-none" style="width:42px;height:42px;background:{% if item.type == 'income' %}rgba(5,150,105,.12);color:#059669{% else %}rgba(225,29,72,.1);color:#e11d48{% endif %}">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </span>
+                    <div class="flex-grow-1" style="min-width:160px">
+                        <div class="fw-bold">{{ item.description }}
+                            {% if overdue %}<span class="badge bg-danger">{{ tr('Terlambat') }}</span>
+                            {% elif due_soon %}<span class="badge bg-warning text-dark">{{ tr('Segera') }}</span>{% endif %}
+                            {% if not item.active %}<span class="badge bg-secondary">{{ tr('Dijeda') }}</span>{% endif %}
+                        </div>
+                        <small class="text-muted">
+                            {{ tr(frequency_labels[item.frequency]) }} · {{ item.category.name }} · {{ item.wallet.name }}<br>
+                            {{ tr('Jatuh tempo') }} {{ item.next_due.strftime('%d %b %Y') }}{% if item.last_posted %} · {{ tr('Terakhir dicatat') }} {{ item.last_posted.strftime('%d %b %Y') }}{% endif %}
+                        </small>
+                    </div>
+                    <div class="fw-bold {% if item.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                        {% if item.type == 'income' %}+{% else %}−{% endif %}Rp {{ item.amount|rupiah }}
+                    </div>
+                    <div class="d-flex gap-1 ms-auto">
+                        {% if item.active %}
+                        <form action="{{ url_for('post_recurring', id=item.id) }}" method="post">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-success" title="{{ tr('Catat sekarang') }}">{{ tr('Catat') }}</button>
+                        </form>
+                        <form action="{{ url_for('skip_recurring', id=item.id) }}" method="post">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-secondary" title="{{ tr('Lewati periode ini') }}">{{ tr('Lewati') }}</button>
+                        </form>
+                        {% endif %}
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-recurring-{{ item.id }}" aria-label="{{ tr('Edit') }}"><i class="bi bi-pencil"></i></button>
+                        <form action="{{ url_for('toggle_recurring', id=item.id) }}" method="post">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-secondary" title="{% if item.active %}{{ tr('Jeda') }}{% else %}{{ tr('Aktifkan') }}{% endif %}"><i class="bi bi-{% if item.active %}pause{% else %}play{% endif %}"></i></button>
+                        </form>
+                        <form action="{{ url_for('delete_recurring', id=item.id) }}" method="post" onsubmit="return confirm('{{ tr('Hapus transaksi berulang ini?') }}')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger" aria-label="{{ tr('Hapus') }}"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                    <div class="collapse w-100" id="edit-recurring-{{ item.id }}">
+                        <form action="{{ url_for('edit_recurring', id=item.id) }}" method="post" class="row g-2 pt-2">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="col-md-4"><input type="text" class="form-control" name="description" value="{{ item.description }}" maxlength="200" required></div>
+                            <div class="col-md-2">
+                                <select class="form-select" name="type">
+                                    <option value="expense" {% if item.type == 'expense' %}selected{% endif %}>{{ tr('Pengeluaran') }}</option>
+                                    <option value="income" {% if item.type == 'income' %}selected{% endif %}>{{ tr('Pemasukan') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="input-group"><span class="input-group-text">Rp</span>
+                                <input type="hidden" name="amount" value="{{ item.amount|int }}">
+                                <input type="text" class="form-control" name="amount_display" data-rupiah inputmode="numeric" value="{{ item.amount|rupiah }}" required></div>
+                            </div>
+                            <div class="col-md-2">
+                                <select class="form-select" name="category_id" required>
+                                    {% for cat in categories %}
+                                    <option value="{{ cat.id }}" {% if cat.id == item.category_id %}selected{% endif %}>{{ cat.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <select class="form-select" name="wallet_id" required>
+                                    {% for w in wallets %}
+                                    <option value="{{ w.id }}" {% if w.id == item.wallet_id %}selected{% endif %}>{{ w.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <select class="form-select" name="frequency">
+                                    <option value="monthly" {% if item.frequency == 'monthly' %}selected{% endif %}>{{ tr('Bulanan') }}</option>
+                                    <option value="weekly" {% if item.frequency == 'weekly' %}selected{% endif %}>{{ tr('Mingguan') }}</option>
+                                    <option value="yearly" {% if item.frequency == 'yearly' %}selected{% endif %}>{{ tr('Tahunan') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3"><input type="date" class="form-control" name="next_due" value="{{ item.next_due.isoformat() }}" required></div>
+                            <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">{{ tr('Simpan') }}</button></div>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var typeSel = document.getElementById('recurring-type');
+    var catSel = document.getElementById('recurring-category');
+    function filterCats() {
+        Array.prototype.forEach.call(catSel.options, function (opt) {
+            if (!opt.value) return;
+            var show = opt.getAttribute('data-type') === typeSel.value;
+            opt.hidden = !show; opt.disabled = !show;
+        });
+        if (catSel.selectedOptions[0] && catSel.selectedOptions[0].disabled) catSel.value = '';
+    }
+    typeSel.addEventListener('change', filterCats);
+    filterCats();
+})();
+</script>
+{% endblock %}
