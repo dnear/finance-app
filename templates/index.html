@@ -131,7 +131,30 @@
 <div class="row g-3">
     <div class="col-12 col-md-4 dash-insight">
         <div class="smart-insight-card" role="status" aria-live="polite">
+            {% if insights %}
+            <div class="fw-bold mb-2">💡 {{ tr('Insight Bulan Ini') }}</div>
+            <ul class="mb-2 ps-3">
+                {% if insights.top_increase %}
+                <li>{{ insights.top_increase.name }} {{ tr('naik') }} Rp {{ insights.top_increase.diff|rupiah }}{% if insights.top_increase.pct is not none %} (+{{ '%.0f'|format(insights.top_increase.pct) }}%){% endif %} {{ tr('vs periode sama bulan lalu') }}</li>
+                {% endif %}
+                {% if insights.top_decrease %}
+                <li>{{ insights.top_decrease.name }} {{ tr('turun') }} Rp {{ (-insights.top_decrease.diff)|rupiah }}{% if insights.top_decrease.pct is not none %} ({{ '%.0f'|format(insights.top_decrease.pct) }}%){% endif %}</li>
+                {% endif %}
+                {% if insights.top_category %}
+                <li>{{ tr('Terbesar') }}: {{ insights.top_category.name }} Rp {{ insights.top_category.amount|rupiah }} ({{ '%.0f'|format(insights.top_category.share) }}% {{ tr('pengeluaran') }})</li>
+                {% endif %}
+                <li>{{ tr('Rata-rata pengeluaran') }} Rp {{ insights.avg_daily|rupiah }}/{{ tr('hari') }}</li>
+            </ul>
+            <div class="pt-2 border-top">
+                <div class="d-flex justify-content-between"><span>{{ tr('Prediksi saldo akhir bulan') }}</span><strong class="{% if insights.projected_balance < 0 %}text-danger{% else %}text-success{% endif %}">Rp {{ insights.projected_balance|rupiah }}</strong></div>
+                <small class="text-muted">
+                    {{ tr('Sisa') }} {{ insights.days_left }} {{ tr('hari') }}{% if insights.recurring_expense_left %} · {{ tr('tagihan tersisa') }} Rp {{ insights.recurring_expense_left|rupiah }}{% endif %}{% if insights.recurring_income_left %} · {{ tr('pemasukan berulang tersisa') }} Rp {{ insights.recurring_income_left|rupiah }}{% endif %}
+                    {% if insights.safe_daily is not none %}<br>{{ tr('Aman belanja maks') }} Rp {{ insights.safe_daily|rupiah }}/{{ tr('hari') }} {{ tr('agar saldo tidak minus') }}{% endif %}
+                </small>
+            </div>
+            {% else %}
             💡 {{ tr(smart_insight|default('Catat transaksi untuk insight')) }}
+            {% endif %}
         </div>
     </div>
     <div class="col-12 col-md-8 dash-category">

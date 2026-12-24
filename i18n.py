@@ -9,6 +9,18 @@ SUPPORTED_LANGS = ('id', 'en')
 DEFAULT_LANG = 'id'
 
 TRANSLATIONS = {
+    'Insight Bulan Ini': 'This Month Insight',
+    'naik': 'up',
+    'turun': 'down',
+    'vs periode sama bulan lalu': 'vs same period last month',
+    'Terbesar': 'Biggest',
+    'pengeluaran': 'of spending',
+    'Rata-rata pengeluaran': 'Average spending',
+    'Prediksi saldo akhir bulan': 'Projected month-end balance',
+    'tagihan tersisa': 'bills left',
+    'pemasukan berulang tersisa': 'recurring income left',
+    'Aman belanja maks': 'Safe to spend up to',
+    'agar saldo tidak minus': 'to keep balance positive',
     'Berulang': 'Recurring',
     'Transaksi Berulang': 'Recurring transactions',
     'Tambah Transaksi Berulang': 'Add recurring transaction',
