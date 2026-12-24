@@ -235,10 +235,17 @@ def get_dashboard_data(user_id, selected_month=None, trend_year=None):
             )
 
     transactions = chart_query.order_by(Transaction.date.desc()).all()
-    totals = calculate_transaction_totals(transactions)
+    # Transfer antar dompet sendiri bukan pemasukan/pengeluaran asli,
+    # jadi tidak ikut chart (Biaya Transfer tetap pengeluaran asli).
+    transfer_categories = {'Transfer (Keluar)', 'Transfer (Masuk)'}
+    chart_transactions = [
+        t for t in transactions
+        if (t.category.name if t.category else '') not in transfer_categories
+    ]
+    totals = calculate_transaction_totals(chart_transactions)
 
     expense_by_category = {}
-    for transaction in transactions:
+    for transaction in chart_transactions:
         if transaction.type != 'expense':
             continue
 
@@ -248,13 +255,17 @@ def get_dashboard_data(user_id, selected_month=None, trend_year=None):
     if not trend_year:
         trend_year = now.year
 
-    trend_transactions = Transaction.query.filter(own_scope_filter(user_id)).filter(
+    trend_transactions = Transaction.query.options(
+        joinedload(Transaction.category),
+    ).filter(own_scope_filter(user_id)).filter(
         db.extract('year', Transaction.date) == trend_year
     ).all()
 
     income_map = defaultdict(float)
     expense_map = defaultdict(float)
     for transaction in trend_transactions:
+        if (transaction.category.name if transaction.category else '') in transfer_categories:
+            continue
         month_key = transaction.date.strftime('%m')
         if transaction.type == 'income':
             income_map[month_key] += float(transaction.amount or 0)
