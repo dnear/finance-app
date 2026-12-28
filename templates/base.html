@@ -199,18 +199,6 @@
                             </button>
                             <input type="file" id="scan-receipt-input" accept="image/*" class="d-none">
                             <div id="scan-receipt-status" class="small mt-2 text-muted" aria-live="polite"></div>
-                            <div id="scan-camera" class="d-none mt-2">
-                                <div class="position-relative rounded overflow-hidden bg-dark">
-                                    <video id="scan-video" class="w-100 d-block" style="height:42vh;object-fit:cover" autoplay playsinline muted></video>
-                                    <div class="position-absolute top-50 start-50 translate-middle border border-2 border-light rounded" style="width:82%;height:62%;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none"></div>
-                                </div>
-                                <div id="scan-camera-status" class="small mt-2 text-muted" aria-live="polite"></div>
-                                <div class="d-flex gap-2 mt-2">
-                                    <button type="button" class="btn btn-primary flex-fill" id="scan-capture-btn"><i class="bi bi-camera"></i> {{ tr('Ambil Foto') }}</button>
-                                    <button type="button" class="btn btn-outline-secondary flex-fill" id="scan-gallery-btn"><i class="bi bi-image"></i> {{ tr('Galeri') }}</button>
-                                    <button type="button" class="btn btn-outline-danger" id="scan-close-btn">{{ tr('Tutup') }}</button>
-                                </div>
-                            </div>
                         </div>
                         <div class="mb-3">
                             <label for="amount_display" class="form-label fw-semibold">{{ tr('Jumlah (Rp)') }}</label>
@@ -269,6 +257,58 @@
     </div>
 
     </div>
+
+    <!-- Scan Struk fullscreen -->
+    <div id="scan-overlay" class="scan-overlay d-none" role="dialog" aria-label="{{ tr('Scan Struk') }}">
+        <video id="scan-video" autoplay playsinline muted></video>
+        <div class="scan-topbar">
+            <button type="button" class="scan-round-btn" id="scan-close-btn" aria-label="{{ tr('Tutup') }}"><i class="bi bi-arrow-left"></i></button>
+            <div class="scan-title">{{ tr('Scan Struk') }}</div>
+            <span class="scan-round-btn scan-round-spacer"></span>
+        </div>
+        <div class="scan-frame" aria-hidden="true">
+            <span class="scan-corner tl"></span><span class="scan-corner tr"></span>
+            <span class="scan-corner bl"></span><span class="scan-corner br"></span>
+        </div>
+        <img id="scan-frozen" class="scan-frozen d-none" alt="">
+        <div id="scan-band" class="scan-band d-none" aria-hidden="true"></div>
+        <div class="scan-bottom">
+            <div id="scan-camera-status" class="scan-status" aria-live="polite"></div>
+            <div class="scan-controls">
+                <button type="button" class="scan-side-btn" id="scan-gallery-btn">
+                    <span class="scan-round-btn"><i class="bi bi-image"></i></span>
+                    <small>{{ tr('Galeri') }}</small>
+                </button>
+                <button type="button" class="scan-shutter" id="scan-capture-btn" aria-label="{{ tr('Ambil Foto') }}"></button>
+                <span class="scan-side-btn scan-side-spacer"></span>
+            </div>
+        </div>
+        <div id="scan-review" class="scan-review d-none">
+            <div class="scan-review-head">
+                <button type="button" class="scan-review-back" id="scan-review-back" aria-label="{{ tr('Tutup') }}"><i class="bi bi-arrow-left"></i></button>
+                <div class="scan-review-title">{{ tr('Tinjau Struk') }}</div>
+                <span class="scan-review-spacer"></span>
+            </div>
+            <div class="scan-review-body">
+                <div class="scan-review-label">{{ tr('Total Pengeluaran') }}</div>
+                <div class="scan-review-total">Rp <input type="text" id="scan-review-amount" inputmode="numeric" aria-label="{{ tr('Jumlah (Rp)') }}"></div>
+                <div class="scan-review-ok"><i class="bi bi-check-circle-fill"></i> {{ tr('Cek dulu sebelum simpan.') }}</div>
+                <div class="scan-review-rows">
+                    <div class="scan-review-row"><span>{{ tr('Deskripsi') }}</span><input type="text" id="scan-review-merchant"></div>
+                    <div class="scan-review-row"><span>{{ tr('Tanggal') }}</span><input type="date" id="scan-review-date"></div>
+                </div>
+                <div class="scan-review-label mt-3">{{ tr('Kategori') }}</div>
+                <div id="scan-review-categories" class="scan-pills"></div>
+                <div class="scan-review-label mt-3">{{ tr('Dompet') }}</div>
+                <div id="scan-review-wallets" class="scan-pills"></div>
+            </div>
+            <div class="scan-review-foot">
+                <button type="button" class="scan-save-btn" id="scan-save-btn"><i class="bi bi-check-lg"></i> {{ tr('Simpan') }}</button>
+            </div>
+        </div>
+    </div>
+    <canvas id="scan-confetti" class="scan-confetti d-none" aria-hidden="true"></canvas>
+
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
