@@ -259,7 +259,7 @@
         var descEl = document.getElementById('description');
         if (descEl && !descEl.value) { descEl.value = desc.slice(0, 250); filled.push('deskripsi'); }
         if (data.category) {
-            var catSel = document.getElementById('category');
+            var catSel = document.getElementById('category_id');
             if (catSel) {
                 for (var i = 0; i < catSel.options.length; i++) {
                     if (catSel.options[i].text.trim().toLowerCase() ===
@@ -398,7 +398,13 @@
         }).then(function () { btn.disabled = false; });
     }
 
-    btn.addEventListener('click', startCamera);
+    btn.addEventListener('click', function () {
+        setStatus('Membuka kamera...');
+        try { startCamera(); } catch (e) {
+            setStatus('Gagal membuka kamera: ' + e.message + '. Pilih dari galeri saja.', true);
+            input.click();
+        }
+    });
     if (closeBtn) closeBtn.addEventListener('click', stopCamera);
     if (galleryBtn) galleryBtn.addEventListener('click', function () {
         stopCamera();
