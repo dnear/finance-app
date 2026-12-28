@@ -9,6 +9,11 @@ SUPPORTED_LANGS = ('id', 'en')
 DEFAULT_LANG = 'id'
 
 TRANSLATIONS = {
+    'Scan Struk': 'Scan Receipt',
+    'Membaca struk...': 'Reading receipt...',
+    'Terisi dari struk:': 'Filled from receipt:',
+    'Cek dulu sebelum simpan.': 'Check before saving.',
+    'Total tidak terbaca, isi manual saja.': 'Total not readable, fill in manually.',
     'Berulang': 'Recurring',
     'Transaksi Berulang': 'Recurring transactions',
     'Tambah Transaksi Berulang': 'Add recurring transaction',
