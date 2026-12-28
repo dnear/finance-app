@@ -9,7 +9,6 @@ SUPPORTED_LANGS = ('id', 'en')
 DEFAULT_LANG = 'id'
 
 TRANSLATIONS = {
-    'Tinjau Struk': 'Review Receipt',
     'Total ketemu:': 'Total found:',
     'Ambil Foto': 'Take Photo',
     'Galeri': 'Gallery',
