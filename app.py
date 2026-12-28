@@ -1416,15 +1416,27 @@ def scan_receipt_ai():
     if not image.startswith('data:image/') or len(image) > 6_000_000:
         return jsonify({'ok': False, 'error': 'bad_image'}), 400
     prompt = (
-        'Baca struk belanja pada gambar ini. Balas HANYA JSON valid tanpa markdown, '
-        'format: {"merchant": string|null, "date": "YYYY-MM-DD"|null, '
-        '"total": number|null, "items": [{"name": string, "price": number}], '
-        '"category": string|null}. '
-        'total adalah jumlah akhir yang dibayar (bukan uang tunai, bukan kembalian, '
-        'bukan subtotal sebelum diskon). items adalah rincian barang dengan harga '
-        'akhir per baris. category pilih salah satu dari: Makanan, Belanja, '
-        'Transportasi, Kesehatan, Hiburan, Tagihan, Lainnya. '
-        'Angka dalam rupiah tanpa pemisah ribuan.'
+        'Gambar ini adalah bukti pembayaran/pembelian dari Indonesia. Bisa berupa '
+        'struk kertas toko (Indomaret, Alfamart, supermarket, warung, restoran, SPBU), '
+        'screenshot e-receipt, screenshot marketplace (Shopee, Tokopedia, Lazada, TikTok Shop), '
+        'screenshot e-wallet (GoPay, OVO, DANA, ShopeePay, LinkAja), m-banking/transfer bank, '
+        'QRIS, tagihan (listrik, air, internet, pulsa, e-money), atau riwayat transaksi aplikasi. '
+        'Baca dengan teliti, jangan mengarang angka yang tidak terlihat. '
+        'Balas HANYA JSON valid tanpa markdown, format: '
+        '{"merchant": string|null, "date": "YYYY-MM-DD"|null, "total": number|null, '
+        '"items": [{"name": string, "price": number}], "category": string|null}. '
+        'merchant: nama toko/penjual/penerima; bila tidak ada, nama aplikasinya. '
+        'total: jumlah akhir yang benar-benar dibayar/dipotong dari saldo, setelah diskon, '
+        'voucher, ongkir, dan biaya layanan. BUKAN subtotal sebelum diskon, BUKAN harga coret, '
+        'BUKAN uang tunai yang diserahkan, BUKAN kembalian, BUKAN sisa saldo, BUKAN limit. '
+        'Pada screenshot marketplace, total biasanya berlabel Total Pesanan/Total Pembayaran/'
+        'Total Bayar. Pada e-wallet/m-banking, total adalah nominal transaksi keluar. '
+        'items: rincian barang/layanan beserta harga akhirnya bila terlihat; kosongkan bila tidak ada. '
+        'date: tanggal transaksi; ubah format Indonesia seperti 28 Des 2026 atau 28/12/2026 '
+        'menjadi YYYY-MM-DD. category pilih salah satu: Makanan, Belanja, Transportasi, '
+        'Kesehatan, Hiburan, Tagihan, Lainnya, berdasarkan isi pembelian. '
+        'Angka dalam rupiah tanpa pemisah ribuan, contoh 11000 bukan 11.000. '
+        'Bila total tidak terlihat sama sekali, isi total null.'
     )
     last_error = 'ai_failed'
     for model in _SCAN_MODELS:
@@ -1435,6 +1447,7 @@ def scan_receipt_ai():
                 {'type': 'image_url', 'image_url': {'url': image}},
             ]}],
             'max_tokens': 800,
+            'temperature': 0,
         }).encode()
         try:
             status, text = _post_json_https(

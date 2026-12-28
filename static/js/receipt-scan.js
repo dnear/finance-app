@@ -319,12 +319,12 @@
         if (cameraBox) cameraBox.classList.add('d-none');
     }
 
-    function grabFrame(color) {
+    function grabFrame(color, full) {
         var canvas = document.createElement('canvas');
         var vw = video.videoWidth, vh = video.videoHeight;
         if (!vw || !vh) return null;
         // Potong area kotak panduan (82% x 62% di tengah), lebar maks 1000px.
-        var cw = vw * 0.82, ch = vh * 0.62;
+        var cw = full ? vw : vw * 0.82, ch = full ? vh : vh * 0.62;
         var scale = Math.min(1.6, 1400 / cw);
         canvas.width = Math.round(cw * scale);
         canvas.height = Math.round(ch * scale);
@@ -348,7 +348,7 @@
                     Math.round(result.total).toLocaleString('id-ID') + ' ...');
                 // Dua frame berturut-turut totalnya sama = cukup yakin.
                 if (stableCount >= 2) {
-                    var colorFrame = grabFrame(true);
+                    var colorFrame = grabFrame(true, true);
                     stopCamera();
                     setStatus('Membaca dengan AI...');
                     aiScan(canvasToDataUrl(colorFrame)).then(fillFromAI).catch(function () {
@@ -406,7 +406,7 @@
     });
     if (captureBtn) captureBtn.addEventListener('click', function () {
         var frame = grabFrame();
-        var colorFrame = grabFrame(true);
+        var colorFrame = grabFrame(true, true);
         if (!frame) return;
         scanning = false;
         if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
