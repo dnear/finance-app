@@ -398,22 +398,28 @@
             return;
         }
         setCameraStatus(text('data-loading-text', 'Membaca struk...'));
-        var cameraReady = navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'environment', width: { ideal: 1920 } },
+        // Kamera dibuka sendiri, tidak menunggu mesin OCR. Kalau kamera
+        // belakang gagal, coba kamera apa pun yang tersedia.
+        navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 } },
             audio: false
+        }).catch(function () {
+            return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         }).then(function (s) {
             stream = s;
             video.srcObject = s;
-        });
-        Promise.all([getWorker(), cameraReady]).then(function () {
+            var playPromise = video.play();
+            if (playPromise) playPromise.catch(function () {});
             setCameraStatus(text('data-aim-text',
                 'Arahkan struk ke dalam kotak, tahan sebentar...'));
             lastTotal = null; stableCount = 0; scanning = true;
             scanLoop();
-        }).catch(function () {
+        }).catch(function (err) {
             setCameraStatus(text('data-nocamera-text',
-                'Kamera tidak bisa dibuka, pilih dari galeri saja.'));
+                'Kamera tidak bisa dibuka, pilih dari galeri saja.') +
+                (err && err.name ? ' (' + err.name + ')' : ''));
         });
+        getWorker().catch(function () {});
     }
 
     btn.addEventListener('click', startCamera);
