@@ -1400,6 +1400,8 @@ _SCAN_MODELS = [
     'nvidia/nemotron-3.5-super-vl:free',
     'google/gemma-4-26b-a4b-it:free',
     'google/gemma-4-31b-it:free',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    'particle-ai/particle-1:free',
 ]
 
 @app.route('/api/scan-receipt', methods=['POST'])
