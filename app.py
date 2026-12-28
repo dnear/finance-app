@@ -1335,6 +1335,65 @@ def reports():
     )
 
 
+
+def _resolve_via_public_dns(host):
+    """Fallback DNS publik (UDP 1.1.1.1) bila resolver lokal gagal."""
+    import socket
+    import struct
+    query = struct.pack('>HHHHHH', 0x1234, 0x0100, 1, 0, 0, 0)
+    for part in host.encode().split(b'.'):
+        query += bytes([len(part)]) + part
+    query += b'\x00' + struct.pack('>HH', 1, 1)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(5)
+    try:
+        sock.sendto(query, ('1.1.1.1', 53))
+        data, _ = sock.recvfrom(2048)
+    finally:
+        sock.close()
+    answers = struct.unpack('>H', data[6:8])[0]
+    pos = 12
+    while data[pos] != 0:
+        pos += data[pos] + 1
+    pos += 5
+    for _ in range(answers):
+        if data[pos] & 0xC0 == 0xC0:
+            pos += 2
+        else:
+            while data[pos] != 0:
+                pos += data[pos] + 1
+            pos += 1
+        rtype, _rclass, _ttl, rdlen = struct.unpack('>HHIH', data[pos:pos + 10])
+        pos += 10
+        if rtype == 1 and rdlen == 4:
+            return socket.inet_ntoa(data[pos:pos + 4])
+        pos += rdlen
+    return None
+
+
+def _post_json_https(host, path, payload, headers, timeout=45):
+    """POST JSON HTTPS; bila DNS lokal gagal, resolve lewat DNS publik."""
+    import http.client
+    import socket
+    import ssl
+    try:
+        socket.gethostbyname(host)
+        conn = http.client.HTTPSConnection(host, 443, timeout=timeout)
+    except OSError:
+        ip = _resolve_via_public_dns(host)
+        if not ip:
+            raise
+        raw = socket.create_connection((ip, 443), timeout=timeout)
+        wrapped = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+        conn = http.client.HTTPSConnection(host, 443, timeout=timeout)
+        conn.sock = wrapped
+    try:
+        conn.request('POST', path, body=payload, headers=headers)
+        resp = conn.getresponse()
+        return resp.status, resp.read().decode()
+    finally:
+        conn.close()
+
 # --- Scan struk AI vision (OpenRouter), fallback OCR di browser ---
 _SCAN_MODELS = [
     'google/gemma-4-31b-it:free',
@@ -1376,18 +1435,16 @@ def scan_receipt_ai():
             ]}],
             'max_tokens': 800,
         }).encode()
-        req = urllib.request.Request(
-            'https://openrouter.ai/api/v1/chat/completions',
-            data=payload,
-            headers={'Authorization': 'Bearer ' + api_key,
-                     'Content-Type': 'application/json',
-                     'X-Title': 'Finance App Scan Struk'})
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
-                body = _json.loads(resp.read().decode())
-        except urllib.error.HTTPError as e:
-            last_error = 'http_%s' % e.code
-            continue
+            status, text = _post_json_https(
+                'openrouter.ai', '/api/v1/chat/completions', payload,
+                {'Authorization': 'Bearer ' + api_key,
+                 'Content-Type': 'application/json',
+                 'X-Title': 'Finance App Scan Struk'})
+            if status != 200:
+                last_error = 'http_%s' % status
+                continue
+            body = _json.loads(text)
         except Exception:
             last_error = 'network'
             continue
