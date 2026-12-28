@@ -22,7 +22,8 @@
     }
 
     function amountsInLine(line) {
-        var matches = line.match(/\d[\d.,]*\d|\d/g) || [];
+        var matches = line.match(/\d[\d.,]*(?:[.,] ?\d{3})+|\d[\d.,]*\d|\d/g) || [];
+        matches = matches.map(function (m) { return m.replace(/ /g, ''); });
         var out = [];
         matches.forEach(function (m) {
             var value = parseAmountToken(m);
@@ -42,27 +43,45 @@
         'point', 'hemat', 'saving'
     ];
 
+    var PAYMENT_KEYWORDS = ['non tunai', 'purchase', 'debit', 'qris', 'ewallet', 'e-wallet'];
+
     function findTotal(lines) {
-        var best = null;
+        var candidates = [];
         lines.forEach(function (line, idx) {
             var lower = line.toLowerCase();
-            if (SKIP_KEYWORDS.some(function (k) { return lower.indexOf(k) !== -1; })) return;
-            var rank = -1;
+            var isNonTunai = lower.indexOf('non tunai') !== -1;
+            if (!isNonTunai && SKIP_KEYWORDS.some(function (k) {
+                return lower.indexOf(k) !== -1;
+            })) return;
             var trimmed = lower.replace(/^[^a-z]+/, '');
+            var rank = -1;
             TOTAL_KEYWORDS.forEach(function (k, i) {
                 if (trimmed.indexOf(k) === 0 && rank === -1) rank = TOTAL_KEYWORDS.length - i;
             });
+            if (rank === -1 && PAYMENT_KEYWORDS.some(function (k) {
+                return lower.indexOf(k) !== -1;
+            })) rank = 1;
             if (rank === -1) return;
             var amounts = amountsInLine(line);
-            // Angka total kadang di baris berikutnya.
             if (!amounts.length && lines[idx + 1]) amounts = amountsInLine(lines[idx + 1]);
             if (!amounts.length) return;
-            var value = Math.max.apply(null, amounts);
-            if (!best || rank > best.rank || (rank === best.rank && idx > best.idx)) {
-                best = { value: value, rank: rank, idx: idx };
-            }
+            candidates.push({ value: Math.max.apply(null, amounts), rank: rank, idx: idx });
         });
-        return best ? best.value : null;
+        if (!candidates.length) return null;
+        var votes = {};
+        candidates.forEach(function (c) {
+            if (!votes[c.value]) votes[c.value] = { count: 0, rank: 0, idx: -1 };
+            votes[c.value].count += 1;
+            votes[c.value].rank = Math.max(votes[c.value].rank, c.rank);
+            votes[c.value].idx = Math.max(votes[c.value].idx, c.idx);
+        });
+        var best = null;
+        Object.keys(votes).forEach(function (value) {
+            var v = votes[value];
+            var score = v.count * 1000 + v.rank * 10 + v.idx;
+            if (!best || score > best.score) best = { value: parseFloat(value), score: score };
+        });
+        return best.value;
     }
 
     function findDate(text) {
@@ -83,12 +102,22 @@
         return year + '-' + pad(month) + '-' + pad(day);
     }
 
+    var KNOWN_MERCHANTS = ['Indomaret', 'Alfamart', 'Alfamidi', 'Superindo',
+        'Hypermart', 'Transmart', 'Lottemart', 'Circle K', 'Lawson', 'FamilyMart'];
+
     function findMerchant(lines) {
+        var joined = lines.join(' ').toLowerCase();
+        for (var k = 0; k < KNOWN_MERCHANTS.length; k++) {
+            if (joined.indexOf(KNOWN_MERCHANTS[k].toLowerCase()) !== -1) {
+                return KNOWN_MERCHANTS[k];
+            }
+        }
         for (var i = 0; i < Math.min(lines.length, 6); i++) {
             var line = lines[i].trim();
             if (line.length < 3 || line.length > 60) continue;
             if (!/[A-Za-z]{3,}/.test(line)) continue;
             if (/^(jl\.|jalan|telp|telepon|npwp|kasir|no\.|struk|receipt)/i.test(line)) continue;
+            if (/struk transaksi/i.test(line)) continue;
             return line.replace(/\s+/g, ' ');
         }
         return null;
@@ -225,10 +254,11 @@
         if (!vw || !vh) return null;
         // Potong area kotak panduan (82% x 62% di tengah), lebar maks 1000px.
         var cw = vw * 0.82, ch = vh * 0.62;
-        var scale = Math.min(1, 1000 / cw);
+        var scale = Math.min(1.6, 1400 / cw);
         canvas.width = Math.round(cw * scale);
         canvas.height = Math.round(ch * scale);
         var ctx = canvas.getContext('2d');
+        ctx.filter = 'grayscale(1) contrast(1.35) brightness(1.05)';
         ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch,
                       0, 0, canvas.width, canvas.height);
         return canvas;
