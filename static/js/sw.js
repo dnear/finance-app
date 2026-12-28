@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finance-app-v45';
+const CACHE_NAME = 'finance-app-v46';
 
 const STATIC_ASSETS = [
     '/offline',

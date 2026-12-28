@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import datetime, date
 from dotenv import load_dotenv
 import os
+import re
 from urllib.parse import urlencode
 from sqlalchemy.orm import joinedload
 from dateutil.relativedelta import relativedelta
@@ -1332,6 +1333,89 @@ def reports():
         report_expense=totals['total_expense'],
         start_date=start_raw, end_date=end_raw,
     )
+
+
+# --- Scan struk AI vision (OpenRouter), fallback OCR di browser ---
+_SCAN_MODELS = [
+    'google/gemma-4-31b-it:free',
+    'qwen/qwen2.5-vl-72b-instruct:free',
+    'meta-llama/llama-3.2-11b-vision-instruct:free',
+]
+
+@app.route('/api/scan-receipt', methods=['POST'])
+@login_required
+def scan_receipt_ai():
+    import json as _json
+    import urllib.request
+    import urllib.error
+    api_key = os.environ.get('OPENROUTER_API_KEY', '').strip()
+    if not api_key:
+        return jsonify({'ok': False, 'error': 'no_key'}), 503
+    data = request.get_json(silent=True) or {}
+    image = data.get('image') or ''
+    if not image.startswith('data:image/') or len(image) > 6_000_000:
+        return jsonify({'ok': False, 'error': 'bad_image'}), 400
+    prompt = (
+        'Baca struk belanja pada gambar ini. Balas HANYA JSON valid tanpa markdown, '
+        'format: {"merchant": string|null, "date": "YYYY-MM-DD"|null, '
+        '"total": number|null, "items": [{"name": string, "price": number}], '
+        '"category": string|null}. '
+        'total adalah jumlah akhir yang dibayar (bukan uang tunai, bukan kembalian, '
+        'bukan subtotal sebelum diskon). items adalah rincian barang dengan harga '
+        'akhir per baris. category pilih salah satu dari: Makanan, Belanja, '
+        'Transportasi, Kesehatan, Hiburan, Tagihan, Lainnya. '
+        'Angka dalam rupiah tanpa pemisah ribuan.'
+    )
+    last_error = 'ai_failed'
+    for model in _SCAN_MODELS:
+        payload = _json.dumps({
+            'model': model,
+            'messages': [{'role': 'user', 'content': [
+                {'type': 'text', 'text': prompt},
+                {'type': 'image_url', 'image_url': {'url': image}},
+            ]}],
+            'max_tokens': 800,
+        }).encode()
+        req = urllib.request.Request(
+            'https://openrouter.ai/api/v1/chat/completions',
+            data=payload,
+            headers={'Authorization': 'Bearer ' + api_key,
+                     'Content-Type': 'application/json',
+                     'X-Title': 'Finance App Scan Struk'})
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                body = _json.loads(resp.read().decode())
+        except urllib.error.HTTPError as e:
+            last_error = 'http_%s' % e.code
+            continue
+        except Exception:
+            last_error = 'network'
+            continue
+        try:
+            content = body['choices'][0]['message']['content']
+            content = re.sub(r'^```(?:json)?|```$', '', content.strip(), flags=re.M)
+            parsed = _json.loads(content[content.index('{'):content.rindex('}') + 1])
+        except Exception:
+            last_error = 'parse'
+            continue
+        total = parsed.get('total')
+        if not isinstance(total, (int, float)) or total <= 0:
+            last_error = 'no_total'
+            continue
+        items = []
+        for it in (parsed.get('items') or [])[:30]:
+            if isinstance(it, dict) and it.get('name'):
+                price = it.get('price')
+                items.append({'name': str(it['name'])[:80],
+                              'price': float(price) if isinstance(price, (int, float)) else None})
+        date = parsed.get('date')
+        if not (isinstance(date, str) and re.match(r'^\d{4}-\d{2}-\d{2}$', date)):
+            date = None
+        return jsonify({'ok': True, 'model': model,
+                        'merchant': (str(parsed['merchant'])[:80] if parsed.get('merchant') else None),
+                        'date': date, 'total': float(total), 'items': items,
+                        'category': parsed.get('category')})
+    return jsonify({'ok': False, 'error': last_error}), 502
 
 @app.route('/api/chart-data')
 @login_required

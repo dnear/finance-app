@@ -1,6 +1,6 @@
-/* Scan struk belanja: OCR berjalan di HP/browser (Tesseract.js), foto tidak
-   dikirim ke server. Hasil bacaan hanya mengisi form, pengguna tetap cek
-   sebelum simpan. */
+/* Scan struk belanja: AI vision lewat server (OpenRouter) sebagai jalur utama,
+   OCR di HP/browser (Tesseract.js) sebagai fallback bila AI gagal/kuota habis.
+   Hasil bacaan hanya mengisi form, pengguna tetap cek sebelum simpan. */
 (function () {
     'use strict';
 
@@ -230,6 +230,77 @@
         return false;
     }
 
+
+    // --- AI vision lewat server; gagal/kuota habis -> fallback OCR lokal ---
+    function csrfToken() {
+        var el = document.querySelector('#addTransactionModal input[name="csrf_token"]');
+        return el ? el.value : '';
+    }
+
+    function aiScan(dataUrl) {
+        return fetch('/api/scan-receipt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+            body: JSON.stringify({ image: dataUrl })
+        }).then(function (r) { return r.json(); }).then(function (data) {
+            if (!data.ok || !data.total) throw new Error(data.error || 'ai');
+            return data;
+        });
+    }
+
+    function fillFromAI(data) {
+        var desc = data.merchant || 'Belanja';
+        if (data.items && data.items.length) {
+            desc += ': ' + data.items.map(function (it) {
+                return it.name + (it.price ? ' Rp' + Math.round(it.price).toLocaleString('id-ID') : '');
+            }).join(', ');
+        }
+        var filled = fillForm({ total: data.total, merchant: null, date: data.date });
+        var descEl = document.getElementById('description');
+        if (descEl && !descEl.value) { descEl.value = desc.slice(0, 250); filled.push('deskripsi'); }
+        if (data.category) {
+            var catSel = document.getElementById('category');
+            if (catSel) {
+                for (var i = 0; i < catSel.options.length; i++) {
+                    if (catSel.options[i].text.trim().toLowerCase() ===
+                        String(data.category).toLowerCase()) {
+                        catSel.value = catSel.options[i].value;
+                        filled.push('kategori');
+                        break;
+                    }
+                }
+            }
+        }
+        if (filled.length) {
+            setStatus('Terisi dari AI: ' + filled.join(', ') + '. Cek dulu sebelum simpan.');
+            if (navigator.vibrate) navigator.vibrate(80);
+            return true;
+        }
+        return false;
+    }
+
+    function canvasToDataUrl(canvas) {
+        return canvas.toDataURL('image/jpeg', 0.85);
+    }
+
+    function fileToDataUrl(file) {
+        return new Promise(function (resolve, reject) {
+            var img = new Image();
+            var url = URL.createObjectURL(file);
+            img.onload = function () {
+                URL.revokeObjectURL(url);
+                var scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+                var canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvasToDataUrl(canvas));
+            };
+            img.onerror = reject;
+            img.src = url;
+        });
+    }
+
     // --- Kamera realtime ---
     var stream = null;
     var scanning = false;
@@ -248,7 +319,7 @@
         if (cameraBox) cameraBox.classList.add('d-none');
     }
 
-    function grabFrame() {
+    function grabFrame(color) {
         var canvas = document.createElement('canvas');
         var vw = video.videoWidth, vh = video.videoHeight;
         if (!vw || !vh) return null;
@@ -258,7 +329,7 @@
         canvas.width = Math.round(cw * scale);
         canvas.height = Math.round(ch * scale);
         var ctx = canvas.getContext('2d');
-        ctx.filter = 'grayscale(1) contrast(1.35) brightness(1.05)';
+        if (!color) ctx.filter = 'grayscale(1) contrast(1.35) brightness(1.05)';
         ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch,
                       0, 0, canvas.width, canvas.height);
         return canvas;
@@ -277,8 +348,12 @@
                     Math.round(result.total).toLocaleString('id-ID') + ' ...');
                 // Dua frame berturut-turut totalnya sama = cukup yakin.
                 if (stableCount >= 2) {
+                    var colorFrame = grabFrame(true);
                     stopCamera();
-                    reportResult(result);
+                    setStatus('Membaca dengan AI...');
+                    aiScan(canvasToDataUrl(colorFrame)).then(fillFromAI).catch(function () {
+                        reportResult(result);
+                    });
                     return;
                 }
             } else {
@@ -331,16 +406,22 @@
     });
     if (captureBtn) captureBtn.addEventListener('click', function () {
         var frame = grabFrame();
+        var colorFrame = grabFrame(true);
         if (!frame) return;
         scanning = false;
         if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
-        setCameraStatus(text('data-loading-text', 'Membaca struk...'));
-        recognize(frame).then(function (result) {
+        setCameraStatus('Membaca dengan AI...');
+        aiScan(canvasToDataUrl(colorFrame)).then(function (data) {
             stopCamera();
-            reportResult(result);
+            fillFromAI(data);
         }).catch(function () {
-            stopCamera();
-            setStatus(text('data-fail-text', 'Total tidak terbaca, isi manual saja.'), true);
+            recognize(frame).then(function (result) {
+                stopCamera();
+                reportResult(result);
+            }).catch(function () {
+                stopCamera();
+                setStatus(text('data-fail-text', 'Total tidak terbaca, isi manual saja.'), true);
+            });
         });
     });
 
@@ -352,8 +433,11 @@
         input.value = '';
         if (!file) return;
         btn.disabled = true;
-        setStatus(text('data-loading-text', 'Membaca struk...'));
-        recognize(file).then(reportResult).catch(function () {
+        setStatus('Membaca dengan AI...');
+        fileToDataUrl(file).then(aiScan).then(fillFromAI).catch(function () {
+            setStatus(text('data-loading-text', 'Membaca struk...'));
+            return recognize(file).then(reportResult);
+        }).catch(function () {
             setStatus(text('data-fail-text', 'Total tidak terbaca, isi manual saja.'), true);
         }).then(function () { btn.disabled = false; });
     });
