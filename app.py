@@ -507,7 +507,7 @@ def configure_service_worker(response):
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'same-origin')
-    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    response.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()')
     response.headers.setdefault('Content-Security-Policy', (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; "
@@ -515,7 +515,7 @@ def configure_service_worker(response):
         "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
         "img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; "
         "worker-src 'self' blob: https://cdn.jsdelivr.net; "
-        "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+        "media-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
     ))
     if _cookie_secure:
         response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')

@@ -111,12 +111,22 @@
     var btn = document.getElementById('scan-receipt-btn');
     var input = document.getElementById('scan-receipt-input');
     var status = document.getElementById('scan-receipt-status');
+    var cameraBox = document.getElementById('scan-camera');
+    var video = document.getElementById('scan-video');
+    var cameraStatus = document.getElementById('scan-camera-status');
+    var captureBtn = document.getElementById('scan-capture-btn');
+    var galleryBtn = document.getElementById('scan-gallery-btn');
+    var closeBtn = document.getElementById('scan-close-btn');
     if (!btn || !input) return;
 
+    function text(key, fallback) { return btn.getAttribute(key) || fallback; }
     function setStatus(message, isError) {
         if (!status) return;
         status.textContent = message || '';
         status.className = 'small mt-2 ' + (isError ? 'text-danger' : 'text-muted');
+    }
+    function setCameraStatus(message) {
+        if (cameraStatus) cameraStatus.textContent = message || '';
     }
 
     function loadTesseract() {
@@ -128,6 +138,25 @@
             script.onerror = function () { reject(new Error('load')); };
             document.head.appendChild(script);
         });
+    }
+
+    // Satu worker dipakai ulang supaya frame berikutnya jauh lebih cepat.
+    var workerPromise = null;
+    function getWorker() {
+        if (!workerPromise) {
+            workerPromise = loadTesseract().then(function (Tesseract) {
+                return Tesseract.createWorker('ind', 1, {
+                    langPath: 'https://tessdata.projectnaptha.com/4.0.0'
+                });
+            });
+        }
+        return workerPromise;
+    }
+
+    function recognize(image) {
+        return getWorker().then(function (worker) {
+            return worker.recognize(image);
+        }).then(function (res) { return parseReceiptText(res.data.text); });
     }
 
     function fillForm(result) {
@@ -160,37 +189,139 @@
         return filled;
     }
 
-    btn.addEventListener('click', function () { input.click(); });
+    function reportResult(result) {
+        var filled = fillForm(result);
+        if (filled.length) {
+            setStatus(text('data-done-text', 'Terisi dari struk:') + ' ' + filled.join(', ') +
+                '. ' + text('data-check-text', 'Cek dulu sebelum simpan.'));
+            if (navigator.vibrate) navigator.vibrate(80);
+            return true;
+        }
+        setStatus(text('data-fail-text', 'Total tidak terbaca, isi manual saja.'), true);
+        return false;
+    }
+
+    // --- Kamera realtime ---
+    var stream = null;
+    var scanning = false;
+    var lastTotal = null;
+    var stableCount = 0;
+    var scanTimer = null;
+
+    function stopCamera() {
+        scanning = false;
+        if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+        if (stream) {
+            stream.getTracks().forEach(function (t) { t.stop(); });
+            stream = null;
+        }
+        if (video) video.srcObject = null;
+        if (cameraBox) cameraBox.classList.add('d-none');
+    }
+
+    function grabFrame() {
+        var canvas = document.createElement('canvas');
+        var vw = video.videoWidth, vh = video.videoHeight;
+        if (!vw || !vh) return null;
+        // Potong area kotak panduan (82% x 62% di tengah), lebar maks 1000px.
+        var cw = vw * 0.82, ch = vh * 0.62;
+        var scale = Math.min(1, 1000 / cw);
+        canvas.width = Math.round(cw * scale);
+        canvas.height = Math.round(ch * scale);
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch,
+                      0, 0, canvas.width, canvas.height);
+        return canvas;
+    }
+
+    function scanLoop() {
+        if (!scanning) return;
+        var frame = grabFrame();
+        if (!frame) { scanTimer = setTimeout(scanLoop, 600); return; }
+        recognize(frame).then(function (result) {
+            if (!scanning) return;
+            if (result.total) {
+                if (result.total === lastTotal) stableCount += 1;
+                else { lastTotal = result.total; stableCount = 1; }
+                setCameraStatus(text('data-found-text', 'Total ketemu:') + ' Rp' +
+                    Math.round(result.total).toLocaleString('id-ID') + ' ...');
+                // Dua frame berturut-turut totalnya sama = cukup yakin.
+                if (stableCount >= 2) {
+                    stopCamera();
+                    reportResult(result);
+                    return;
+                }
+            } else {
+                setCameraStatus(text('data-aim-text',
+                    'Arahkan struk ke dalam kotak, tahan sebentar...'));
+            }
+            scanTimer = setTimeout(scanLoop, 350);
+        }).catch(function () {
+            if (scanning) scanTimer = setTimeout(scanLoop, 1200);
+        });
+    }
+
+    function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setStatus(text('data-nocamera-text',
+                'Kamera tidak bisa dibuka, pilih dari galeri saja.'), true);
+            input.click();
+            return;
+        }
+        btn.disabled = true;
+        setStatus(text('data-loading-text', 'Membaca struk...'));
+        getWorker().then(function () {
+            return navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment', width: { ideal: 1920 } },
+                audio: false
+            });
+        }).then(function (s) {
+            stream = s;
+            video.srcObject = s;
+            cameraBox.classList.remove('d-none');
+            setStatus('');
+            setCameraStatus(text('data-aim-text',
+                'Arahkan struk ke dalam kotak, tahan sebentar...'));
+            lastTotal = null; stableCount = 0; scanning = true;
+            scanLoop();
+        }).catch(function () {
+            setStatus(text('data-nocamera-text',
+                'Kamera tidak bisa dibuka, pilih dari galeri saja.'), true);
+        }).then(function () { btn.disabled = false; });
+    }
+
+    btn.addEventListener('click', startCamera);
+    if (closeBtn) closeBtn.addEventListener('click', stopCamera);
+    if (galleryBtn) galleryBtn.addEventListener('click', function () {
+        stopCamera();
+        input.click();
+    });
+    if (captureBtn) captureBtn.addEventListener('click', function () {
+        var frame = grabFrame();
+        if (!frame) return;
+        scanning = false;
+        if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+        setCameraStatus(text('data-loading-text', 'Membaca struk...'));
+        recognize(frame).then(function (result) {
+            stopCamera();
+            reportResult(result);
+        }).catch(function () {
+            stopCamera();
+            setStatus(text('data-fail-text', 'Total tidak terbaca, isi manual saja.'), true);
+        });
+    });
+
+    var modal = document.getElementById('addTransactionModal');
+    if (modal) modal.addEventListener('hidden.bs.modal', stopCamera);
 
     input.addEventListener('change', function () {
         var file = input.files && input.files[0];
         input.value = '';
         if (!file) return;
         btn.disabled = true;
-        setStatus(btn.getAttribute('data-loading-text') || 'Membaca struk...');
-        loadTesseract().then(function (Tesseract) {
-            return Tesseract.recognize(file, 'ind', {
-                langPath: 'https://tessdata.projectnaptha.com/4.0.0',
-                logger: function (m) {
-                    if (m.status === 'recognizing text') {
-                        setStatus((btn.getAttribute('data-loading-text') || 'Membaca struk...') +
-                            ' ' + Math.round(m.progress * 100) + '%');
-                    }
-                }
-            });
-        }).then(function (res) {
-            var result = parseReceiptText(res.data.text);
-            var filled = fillForm(result);
-            if (filled.length) {
-                setStatus((btn.getAttribute('data-done-text') || 'Terisi:') + ' ' + filled.join(', ') +
-                    '. ' + (btn.getAttribute('data-check-text') || 'Cek dulu sebelum simpan.'));
-            } else {
-                setStatus(btn.getAttribute('data-fail-text') ||
-                    'Total tidak terbaca, isi manual saja.', true);
-            }
-        }).catch(function () {
-            setStatus(btn.getAttribute('data-fail-text') ||
-                'Gagal membaca struk, isi manual saja.', true);
+        setStatus(text('data-loading-text', 'Membaca struk...'));
+        recognize(file).then(reportResult).catch(function () {
+            setStatus(text('data-fail-text', 'Total tidak terbaca, isi manual saja.'), true);
         }).then(function () { btn.disabled = false; });
     });
 })();

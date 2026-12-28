@@ -9,6 +9,12 @@ SUPPORTED_LANGS = ('id', 'en')
 DEFAULT_LANG = 'id'
 
 TRANSLATIONS = {
+    'Total ketemu:': 'Total found:',
+    'Ambil Foto': 'Take Photo',
+    'Galeri': 'Gallery',
+    'Arahkan struk ke dalam kotak, tahan sebentar...': 'Point the receipt inside the box and hold still...',
+    'Kamera tidak bisa dibuka, pilih dari galeri saja.': 'Camera unavailable, pick from gallery instead.',
+    'Total ketemu, mengisi form...': 'Total found, filling the form...',
     'Scan Struk': 'Scan Receipt',
     'Membaca struk...': 'Reading receipt...',
     'Terisi dari struk:': 'Filled from receipt:',
