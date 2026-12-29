@@ -9,6 +9,17 @@ SUPPORTED_LANGS = ('id', 'en')
 DEFAULT_LANG = 'id'
 
 TRANSLATIONS = {
+    'Total ketemu:': 'Total found:',
+    'Ambil Foto': 'Take Photo',
+    'Galeri': 'Gallery',
+    'Arahkan struk ke dalam kotak, tahan sebentar...': 'Point the receipt inside the box and hold still...',
+    'Kamera tidak bisa dibuka, pilih dari galeri saja.': 'Camera unavailable, pick from gallery instead.',
+    'Total ketemu, mengisi form...': 'Total found, filling the form...',
+    'Scan Struk': 'Scan Receipt',
+    'Membaca struk...': 'Reading receipt...',
+    'Terisi dari struk:': 'Filled from receipt:',
+    'Cek dulu sebelum simpan.': 'Check before saving.',
+    'Total tidak terbaca, isi manual saja.': 'Total not readable, fill in manually.',
     'Berulang': 'Recurring',
     'Transaksi Berulang': 'Recurring transactions',
     'Tambah Transaksi Berulang': 'Add recurring transaction',

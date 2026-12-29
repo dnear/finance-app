@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import datetime, date
 from dotenv import load_dotenv
 import os
+import re
 from urllib.parse import urlencode
 from sqlalchemy.orm import joinedload
 from dateutil.relativedelta import relativedelta
@@ -507,14 +508,15 @@ def configure_service_worker(response):
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'same-origin')
-    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    response.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()')
     response.headers.setdefault('Content-Security-Policy', (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; "
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
         "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
-        "img-src 'self' data: blob:; connect-src 'self'; "
-        "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+        "img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; "
+        "worker-src 'self' blob: https://cdn.jsdelivr.net; "
+        "media-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
     ))
     if _cookie_secure:
         response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
@@ -1331,6 +1333,162 @@ def reports():
         report_expense=totals['total_expense'],
         start_date=start_raw, end_date=end_raw,
     )
+
+
+
+def _resolve_via_public_dns(host):
+    """Fallback DNS publik (UDP 1.1.1.1) bila resolver lokal gagal."""
+    import socket
+    import struct
+    query = struct.pack('>HHHHHH', 0x1234, 0x0100, 1, 0, 0, 0)
+    for part in host.encode().split(b'.'):
+        query += bytes([len(part)]) + part
+    query += b'\x00' + struct.pack('>HH', 1, 1)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(5)
+    try:
+        sock.sendto(query, ('1.1.1.1', 53))
+        data, _ = sock.recvfrom(2048)
+    finally:
+        sock.close()
+    answers = struct.unpack('>H', data[6:8])[0]
+    pos = 12
+    while data[pos] != 0:
+        pos += data[pos] + 1
+    pos += 5
+    for _ in range(answers):
+        if data[pos] & 0xC0 == 0xC0:
+            pos += 2
+        else:
+            while data[pos] != 0:
+                pos += data[pos] + 1
+            pos += 1
+        rtype, _rclass, _ttl, rdlen = struct.unpack('>HHIH', data[pos:pos + 10])
+        pos += 10
+        if rtype == 1 and rdlen == 4:
+            return socket.inet_ntoa(data[pos:pos + 4])
+        pos += rdlen
+    return None
+
+
+def _post_json_https(host, path, payload, headers, timeout=45):
+    """POST JSON HTTPS; bila DNS lokal gagal, resolve lewat DNS publik."""
+    import http.client
+    import socket
+    import ssl
+    try:
+        socket.gethostbyname(host)
+        conn = http.client.HTTPSConnection(host, 443, timeout=timeout)
+    except OSError:
+        ip = _resolve_via_public_dns(host)
+        if not ip:
+            raise
+        raw = socket.create_connection((ip, 443), timeout=timeout)
+        wrapped = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+        conn = http.client.HTTPSConnection(host, 443, timeout=timeout)
+        conn.sock = wrapped
+    try:
+        conn.request('POST', path, body=payload, headers=headers)
+        resp = conn.getresponse()
+        return resp.status, resp.read().decode()
+    finally:
+        conn.close()
+
+# --- Scan struk AI vision (OpenRouter), fallback OCR di browser ---
+_SCAN_MODELS = [
+    'openrouter/free',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'google/gemma-4-26b-a4b-it:free',
+    'google/gemma-4-31b-it:free',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    'particle-ai/particle-1:free',
+]
+
+@app.route('/api/scan-receipt', methods=['POST'])
+@login_required
+def scan_receipt_ai():
+    import json as _json
+    import urllib.request
+    import urllib.error
+    api_key = os.environ.get('OPENROUTER_API_KEY', '').strip()
+    if not api_key:
+        return jsonify({'ok': False, 'error': 'no_key'}), 503
+    data = request.get_json(silent=True) or {}
+    image = data.get('image') or ''
+    if not image.startswith('data:image/') or len(image) > 6_000_000:
+        return jsonify({'ok': False, 'error': 'bad_image'}), 400
+    prompt = (
+        'Gambar ini adalah bukti pembayaran/pembelian dari Indonesia. Bisa berupa '
+        'struk kertas toko (Indomaret, Alfamart, supermarket, warung, restoran, SPBU), '
+        'screenshot e-receipt, screenshot marketplace (Shopee, Tokopedia, Lazada, TikTok Shop), '
+        'screenshot e-wallet (GoPay, OVO, DANA, ShopeePay, LinkAja), m-banking/transfer bank, '
+        'QRIS, tagihan (listrik, air, internet, pulsa, e-money), atau riwayat transaksi aplikasi. '
+        'Baca dengan teliti, jangan mengarang angka yang tidak terlihat. '
+        'Balas HANYA JSON valid tanpa markdown, format: '
+        '{"merchant": string|null, "date": "YYYY-MM-DD"|null, "total": number|null, '
+        '"items": [{"name": string, "price": number}], "category": string|null}. '
+        'merchant: nama toko/penjual/penerima; bila tidak ada, nama aplikasinya. '
+        'total: jumlah akhir yang benar-benar dibayar/dipotong dari saldo, setelah diskon, '
+        'voucher, ongkir, dan biaya layanan. BUKAN subtotal sebelum diskon, BUKAN harga coret, '
+        'BUKAN uang tunai yang diserahkan, BUKAN kembalian, BUKAN sisa saldo, BUKAN limit. '
+        'Pada screenshot marketplace, total biasanya berlabel Total Pesanan/Total Pembayaran/'
+        'Total Bayar. Pada e-wallet/m-banking, total adalah nominal transaksi keluar. '
+        'items: rincian barang/layanan beserta harga akhirnya bila terlihat; kosongkan bila tidak ada. '
+        'date: tanggal transaksi; ubah format Indonesia seperti 28 Des 2026 atau 28/12/2026 '
+        'menjadi YYYY-MM-DD. category pilih salah satu: Makanan, Belanja, Transportasi, '
+        'Kesehatan, Hiburan, Tagihan, Lainnya, berdasarkan isi pembelian. '
+        'Angka dalam rupiah tanpa pemisah ribuan, contoh 11000 bukan 11.000. '
+        'Bila total tidak terlihat sama sekali, isi total null.'
+    )
+    last_error = 'ai_failed'
+    for model in _SCAN_MODELS:
+        payload = _json.dumps({
+            'model': model,
+            'messages': [{'role': 'user', 'content': [
+                {'type': 'text', 'text': prompt},
+                {'type': 'image_url', 'image_url': {'url': image}},
+            ]}],
+            'max_tokens': 800,
+            'temperature': 0,
+        }).encode()
+        try:
+            status, text = _post_json_https(
+                'openrouter.ai', '/api/v1/chat/completions', payload,
+                {'Authorization': 'Bearer ' + api_key,
+                 'Content-Type': 'application/json',
+                 'X-Title': 'Finance App Scan Struk'})
+            if status != 200:
+                last_error = 'http_%s' % status
+                continue
+            body = _json.loads(text)
+        except Exception:
+            last_error = 'network'
+            continue
+        try:
+            content = body['choices'][0]['message']['content']
+            content = re.sub(r'^```(?:json)?|```$', '', content.strip(), flags=re.M)
+            parsed = _json.loads(content[content.index('{'):content.rindex('}') + 1])
+        except Exception:
+            last_error = 'parse'
+            continue
+        total = parsed.get('total')
+        if not isinstance(total, (int, float)) or total <= 0:
+            last_error = 'no_total'
+            continue
+        items = []
+        for it in (parsed.get('items') or [])[:30]:
+            if isinstance(it, dict) and it.get('name'):
+                price = it.get('price')
+                items.append({'name': str(it['name'])[:80],
+                              'price': float(price) if isinstance(price, (int, float)) else None})
+        date = parsed.get('date')
+        if not (isinstance(date, str) and re.match(r'^\d{4}-\d{2}-\d{2}$', date)):
+            date = None
+        return jsonify({'ok': True, 'model': model,
+                        'merchant': (str(parsed['merchant'])[:80] if parsed.get('merchant') else None),
+                        'date': date, 'total': float(total), 'items': items,
+                        'category': parsed.get('category')})
+    return jsonify({'ok': False, 'error': last_error}), 502
 
 @app.route('/api/chart-data')
 @login_required

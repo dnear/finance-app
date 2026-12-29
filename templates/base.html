@@ -187,6 +187,32 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="modal-body">
                         <div class="mb-3">
+                            <button type="button" class="btn btn-outline-primary w-100" id="scan-receipt-btn"
+                                    data-loading-text="{{ tr('Membaca struk...') }}"
+                                    data-done-text="{{ tr('Terisi dari struk:') }}"
+                                    data-check-text="{{ tr('Cek dulu sebelum simpan.') }}"
+                                    data-fail-text="{{ tr('Total tidak terbaca, isi manual saja.') }}"
+                                    data-aim-text="{{ tr('Arahkan struk ke dalam kotak, tahan sebentar...') }}"
+                                    data-found-text="{{ tr('Total ketemu:') }}"
+                                    data-nocamera-text="{{ tr('Kamera tidak bisa dibuka, pilih dari galeri saja.') }}">
+                                <i class="bi bi-camera"></i> {{ tr('Scan Struk') }}
+                            </button>
+                            <input type="file" id="scan-receipt-input" accept="image/*" class="d-none">
+                            <div id="scan-receipt-status" class="small mt-2 text-muted" aria-live="polite"></div>
+                            <div id="scan-camera" class="d-none mt-2">
+                                <div class="position-relative rounded overflow-hidden bg-dark">
+                                    <video id="scan-video" class="w-100 d-block" style="height:42vh;object-fit:cover" autoplay playsinline muted></video>
+                                    <div class="position-absolute top-50 start-50 translate-middle border border-2 border-light rounded" style="width:82%;height:62%;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none"></div>
+                                </div>
+                                <div id="scan-camera-status" class="small mt-2 text-muted" aria-live="polite"></div>
+                                <div class="d-flex gap-2 mt-2">
+                                    <button type="button" class="btn btn-primary flex-fill" id="scan-capture-btn"><i class="bi bi-camera"></i> {{ tr('Ambil Foto') }}</button>
+                                    <button type="button" class="btn btn-outline-secondary flex-fill" id="scan-gallery-btn"><i class="bi bi-image"></i> {{ tr('Galeri') }}</button>
+                                    <button type="button" class="btn btn-outline-danger" id="scan-close-btn">{{ tr('Tutup') }}</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
                             <label for="amount_display" class="form-label fw-semibold">{{ tr('Jumlah (Rp)') }}</label>
                             <input type="hidden" name="amount" value="">
                             <input type="text" class="form-control" id="amount_display" name="amount_display" data-rupiah inputmode="numeric" placeholder="0" required>
@@ -246,6 +272,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/receipt-scan.js') }}?v=48"></script>
     {% block scripts %}{% endblock %}
     <script>
     if ('serviceWorker' in navigator) {
